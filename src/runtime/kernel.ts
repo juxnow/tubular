@@ -650,7 +650,9 @@ export class TotallyTubularKernel {
     }
 
     const challenge =
-      decision.outcome === "approval-required" ? this.#createApprovalChallenge(proposal) : null;
+      decision.outcome === "approval-required"
+        ? this.#createApprovalChallenge(proposal, lease)
+        : null;
     this.#proposals.set(proposal.id, { proposal, decision, challenge });
     return { ok: true, proposal, decision, challenge };
   }
@@ -737,6 +739,44 @@ export class TotallyTubularKernel {
           "Approval did not match the exact proposal digest and revision.",
           false,
         ),
+      };
+    }
+
+    const contract = this.#registry.get(record.proposal.toolName);
+    const lease = this.#leases.get(record.proposal.leaseId);
+    const manifest = this.#manifests.get(record.proposal.contextManifestId);
+    if (contract === undefined || lease === undefined || manifest === undefined) {
+      return {
+        ok: false,
+        failure: kernelFailure("POLICY_DENIED", "The proposal authority is unavailable.", false),
+      };
+    }
+    const decision = this.#policy.evaluate({
+      proposal: record.proposal,
+      contract,
+      lease,
+      manifest,
+      leaseUses: this.#leaseUses.get(lease.id) ?? 0,
+      leaseRevoked: this.#revokedLeaseIds.has(lease.id),
+    });
+    this.#audit.append("policy.reevaluated", "totally-tubular.kernel", {
+      decisionId: decision.id,
+      proposalId: record.proposal.id,
+      outcome: decision.outcome,
+      reasonCode: decision.reasonCode,
+    });
+    if (decision.outcome === "deny") {
+      this.#audit.append("approval.rejected", approvedBy, {
+        challengeId: challenge.id,
+        proposalId: record.proposal.id,
+        reasonCode: decision.reasonCode,
+      });
+      return {
+        ok: false,
+        failure: kernelFailure("POLICY_DENIED", decision.explanation, false, {
+          policyReasonCode: decision.reasonCode,
+          decisionId: decision.id,
+        }),
       };
     }
 
@@ -1119,10 +1159,13 @@ export class TotallyTubularKernel {
   }
 
   /** Create a challenge bound to identity, digest, and revision with expiry capped by the lease. */
-  #createApprovalChallenge(proposal: ActionProposal): ApprovalChallenge {
+  #createApprovalChallenge(proposal: ActionProposal, lease: AuthorityLease): ApprovalChallenge {
     const requestedAt = this.#clock.now().toISOString();
     const expiresAt = new Date(
-      parseInstant(requestedAt, "approval request time") + this.#approvalTtlMs,
+      Math.min(
+        parseInstant(requestedAt, "approval request time") + this.#approvalTtlMs,
+        parseInstant(lease.expiresAt, "lease expiry"),
+      ),
     ).toISOString();
     const body: JsonObject = {
       protocol: "totally-tubular.approval-challenge/v1",

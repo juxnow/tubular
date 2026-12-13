@@ -4,6 +4,7 @@ import {
   type JsonObject,
   type JsonValue,
 } from "../core/json.js";
+import { snapshotJson } from "../core/json-data.js";
 import { assertOuroborosReference, type OuroborosReference } from "./definition.js";
 
 /** Version discriminator for experimental portable invocation messages. */
@@ -51,7 +52,7 @@ export interface ProvenanceReference extends JsonObject {
   readonly resourceKind: string;
   /** Provider-scoped source resource identifier, retained without dereferencing it. */
   readonly resourceId: string;
-  /** Parent resource identifier when known; absence or null means no parent was supplied. */
+  /** Parent resource identifier when known; explicit null means no parent was supplied. */
   readonly parentResourceId: string | null;
 }
 
@@ -230,220 +231,209 @@ export interface CreateOuroborosFailureOutcomeRequest {
   readonly traces?: readonly OpaqueTrace[];
 }
 
-/** Reject non-JSON values and cyclic or accessor-bearing objects before constructing portable messages. */
+/** Validate plain JSON without invoking getters or iterators; use a detached snapshot before retaining caller-owned data. */
 export function assertJsonSafe(value: unknown, label: string): asserts value is JsonValue {
-  assertJsonSafeValue(value, label, new WeakSet<object>());
+  checkedJson(value, label);
 }
 
-/** Recursively inspect property descriptors and ancestry to preserve plain JSON message boundaries. */
-function assertJsonSafeValue(
+/** Return one defensive copy, rejecting unsupported data without echoing its values. */
+function checkedJson(value: unknown, label: string): JsonValue {
+  const copied = snapshotJson(value);
+  if (!copied.ok) {
+    const issue = copied.issues[0];
+    throw new TypeError(`${label} must be JSON-safe: ${issue?.message ?? "Invalid JSON"}`);
+  }
+  return copied.value;
+}
+
+/** Require a record after snapshotting, so subsequent field reads use detached data only. */
+function checkedRequest(value: unknown, label: string): JsonObject {
+  const snapshot = checkedJson(value, label);
+  assertObject(snapshot, label);
+  return snapshot;
+}
+
+/** Narrow a previously copied JSON record before checking its named fields. */
+function assertObject(value: unknown, label: string): asserts value is JsonObject {
+  if (!isJsonObject(value)) throw new TypeError(`${label} must be an object`);
+}
+
+/** Check a copied array and each reference, rejecting null and scalar substitutes. */
+function assertArray<T extends JsonValue>(
   value: unknown,
   label: string,
-  ancestors: WeakSet<object>,
-): asserts value is JsonValue {
-  if (value === null || typeof value === "string" || typeof value === "boolean") {
-    return;
-  }
-  if (typeof value === "number") {
-    if (!Number.isFinite(value)) {
-      throw new TypeError(`${label} must contain only finite numbers`);
-    }
-    return;
-  }
-  if (Array.isArray(value)) {
-    if (ancestors.has(value)) {
-      throw new TypeError(`${label} must not contain a circular reference`);
-    }
-    ancestors.add(value);
-    for (const item of value) {
-      assertJsonSafeValue(item, label, ancestors);
-    }
-    ancestors.delete(value);
-    return;
-  }
-  if (!isJsonObject(value)) {
-    throw new TypeError(`${label} must be JSON-safe`);
-  }
-  const prototype = Object.getPrototypeOf(value);
-  if (prototype !== Object.prototype && prototype !== null) {
-    throw new TypeError(`${label} must contain only plain JSON objects`);
-  }
-  if (Object.getOwnPropertySymbols(value).length > 0) {
-    throw new TypeError(`${label} must not contain symbol properties`);
-  }
-  if (ancestors.has(value)) {
-    throw new TypeError(`${label} must not contain a circular reference`);
-  }
-  ancestors.add(value);
-  for (const child of Object.values(value)) {
-    if (child === undefined) {
-      throw new TypeError(`${label} must not contain undefined`);
-    }
-    assertJsonSafeValue(child, label, ancestors);
-  }
-  ancestors.delete(value);
+  assertItem: (item: unknown) => asserts item is T,
+): asserts value is readonly T[] {
+  if (!Array.isArray(value)) throw new TypeError(`${label} must be an array`);
+  for (const item of value) assertItem(item);
 }
 
-/** Require nonempty descriptive text at the labeled contract boundary. */
-function assertText(value: string, label: string): void {
-  if (value.length === 0) {
-    throw new TypeError(`${label} must not be empty`);
+/** Require a nonempty string without coercing numbers or other scalar types. */
+function assertText(value: unknown, label: string): asserts value is string {
+  if (typeof value !== "string" || value.length === 0) {
+    throw new TypeError(`${label} must be a nonempty string`);
   }
 }
 
 /** Check external identity reference text without authenticating the external subject. */
-function assertExternalIdentity(identity: ExternalIdentityReference): void {
-  assertText(identity.namespace, "External identity namespace");
-  assertText(identity.subject, "External identity subject");
+function assertExternalIdentity(value: unknown): asserts value is ExternalIdentityReference {
+  assertObject(value, "External identity");
+  assertText(value["namespace"], "External identity namespace");
+  assertText(value["subject"], "External identity subject");
 }
 
-/** Check principal and external identity shapes; authentication remains the trusted host's responsibility. */
-function assertPrincipal(principal: PrincipalReference): void {
-  assertText(principal.id, "Principal id");
-  for (const identity of principal.externalIdentities) {
-    assertExternalIdentity(identity);
-  }
+/** Check principal and external identity shapes; authentication remains the host's responsibility. */
+function assertPrincipal(value: unknown): asserts value is PrincipalReference {
+  assertObject(value, "Principal");
+  assertText(value["id"], "Principal id");
+  assertArray(value["externalIdentities"], "External identities", assertExternalIdentity);
 }
 
-/** Require nonempty scope identity and kind without interpreting them as authorization. */
-function assertScope(scope: ScopeReference): void {
-  assertText(scope.id, "Scope id");
-  assertText(scope.kind, "Scope kind");
+/** Require explicit scope identity and kind without interpreting them as authorization. */
+function assertScope(value: unknown): asserts value is ScopeReference {
+  assertObject(value, "Scope");
+  assertText(value["id"], "Scope id");
+  assertText(value["kind"], "Scope kind");
 }
 
-/** Require a capability identity and version before serializing an invocation or outcome. */
-function assertCapability(capability: CapabilityReference): void {
-  assertText(capability.id, "Capability id");
-  if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?$/u.test(capability.version)) {
+/** Require a capability identity and semantic version before serializing an envelope. */
+function assertCapability(value: unknown): asserts value is CapabilityReference {
+  assertObject(value, "Capability");
+  assertText(value["id"], "Capability id");
+  const version = value["version"];
+  if (
+    typeof version !== "string" ||
+    !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?$/u.test(version)
+  ) {
     throw new TypeError("Capability version must be a semantic version");
   }
 }
 
-/** Validate source reference fields while preserving an explicit null parent when absent. */
-function assertProvenance(provenance: ProvenanceReference): void {
-  assertText(provenance.namespace, "Provenance namespace");
-  assertText(provenance.resourceKind, "Provenance resource kind");
-  assertText(provenance.resourceId, "Provenance resource id");
-  if (provenance.parentResourceId !== null) {
-    assertText(provenance.parentResourceId, "Provenance parent resource id");
-  }
+/** Validate source reference fields; null explicitly represents an absent parent. */
+function assertProvenance(value: unknown): asserts value is ProvenanceReference {
+  assertObject(value, "Provenance");
+  assertText(value["namespace"], "Provenance namespace");
+  assertText(value["resourceKind"], "Provenance resource kind");
+  assertText(value["resourceId"], "Provenance resource id");
+  if (value["parentResourceId"] !== null)
+    assertText(value["parentResourceId"], "Provenance parent resource id");
 }
 
-/** Accept null for an unbound reference or a lowercase SHA-256 hex digest for a bound reference. */
-function assertDigest(value: string | null, label: string): void {
-  if (value !== null && !/^[a-f0-9]{64}$/u.test(value)) {
+/** Accept an explicit null or a lowercase SHA-256 digest without authenticating its source. */
+function assertDigest(value: unknown, label: string): asserts value is string | null {
+  if (value !== null && (typeof value !== "string" || !/^[a-f0-9]{64}$/u.test(value))) {
     throw new TypeError(`${label} must be a SHA-256 digest when present`);
   }
 }
 
-/** Validate context kind, identity, and optional digest without fetching the referenced context. */
-function assertContextBinding(binding: ContextBindingReference): void {
-  assertText(binding.kindRef, "Context kind reference");
-  assertText(binding.id, "Context binding id");
-  assertDigest(binding.digest, "Context binding digest");
+/** Validate a context reference without fetching or granting access to its content. */
+function assertContextBinding(value: unknown): asserts value is ContextBindingReference {
+  assertObject(value, "Context binding");
+  assertText(value["kindRef"], "Context kind reference");
+  assertText(value["id"], "Context binding id");
+  assertDigest(value["digest"], "Context binding digest");
 }
 
-/** Validate an evidence reference without granting the authority it claims to describe. */
-function assertAuthorityEvidence(evidence: AuthorityEvidenceReference): void {
-  assertText(evidence.schemeRef, "Authority scheme reference");
-  assertText(evidence.id, "Authority evidence id");
-  assertDigest(evidence.digest, "Authority evidence digest");
+/** Validate an evidence reference without granting the authority it describes. */
+function assertAuthorityEvidence(value: unknown): asserts value is AuthorityEvidenceReference {
+  assertObject(value, "Authority evidence");
+  assertText(value["schemeRef"], "Authority scheme reference");
+  assertText(value["id"], "Authority evidence id");
+  assertDigest(value["digest"], "Authority evidence digest");
 }
 
-/** Require nonempty namespaced trace fields without interpreting diagnostic data as a receipt. */
-function assertTrace(trace: OpaqueTrace): void {
-  assertText(trace.namespace, "Trace namespace");
-  assertText(trace.kind, "Trace kind");
-  assertText(trace.id, "Trace id");
+/** Validate diagnostic trace fields without interpreting them as execution evidence. */
+function assertTrace(value: unknown): asserts value is OpaqueTrace {
+  assertObject(value, "Trace");
+  assertText(value["namespace"], "Trace namespace");
+  assertText(value["kind"], "Trace kind");
+  assertText(value["id"], "Trace id");
 }
 
-/** Validate common portable contract, correlation, and capability fields before message construction. */
-function assertEnvelope(
-  ouroboros: OuroborosReference,
-  correlationId: string,
-  capability: CapabilityReference,
-  traces: readonly OpaqueTrace[],
-): void {
-  assertOuroborosReference(ouroboros);
-  assertText(correlationId, "Correlation id");
-  assertCapability(capability);
-  for (const trace of traces) {
-    assertTrace(trace);
-  }
+/** Validate a portable failure's scalar fields and explicit JSON-object details. */
+function assertFailure(value: unknown): asserts value is OuroborosFailure {
+  assertObject(value, "Failure");
+  assertText(value["code"], "Failure code");
+  assertText(value["message"], "Failure message");
+  if (typeof value["retryable"] !== "boolean")
+    throw new TypeError("Failure retryable must be boolean");
+  assertObject(value["details"], "Failure details");
 }
 
-/** Validate plain JSON and reference shapes, then return a detached frozen invocation; this performs no dispatch. */
+/** Snapshot and validate the full invocation before freezing that same data; this performs no dispatch or authentication. */
 export function createOuroborosInvocation(
   request: CreateOuroborosInvocationRequest,
 ): OuroborosInvocation {
-  const contexts = request.contexts ?? [];
-  const authorityEvidence = request.authorityEvidence ?? [];
-  assertOuroborosReference(request.ouroboros);
-  assertText(request.correlationId, "Correlation id");
-  assertPrincipal(request.principal);
-  for (const scope of request.scopes) {
-    assertScope(scope);
-  }
-  assertCapability(request.capability);
-  assertProvenance(request.source);
-  for (const context of contexts) {
-    assertContextBinding(context);
-  }
-  for (const evidence of authorityEvidence) {
-    assertAuthorityEvidence(evidence);
-  }
-  assertJsonSafe(request.input, "Invocation input");
-
+  const safe = checkedRequest(request, "Invocation request");
+  const { ouroboros, correlationId, principal, scopes, capability, input, source } = safe;
+  const contexts = safe["contexts"] === undefined ? [] : safe["contexts"];
+  const authorityEvidence =
+    safe["authorityEvidence"] === undefined ? [] : safe["authorityEvidence"];
+  assertOuroborosReference(ouroboros);
+  assertText(correlationId, "Correlation id");
+  assertPrincipal(principal);
+  assertArray(scopes, "Scopes", assertScope);
+  assertCapability(capability);
+  assertJsonSafe(input, "Invocation input");
+  assertArray(contexts, "Contexts", assertContextBinding);
+  assertArray(authorityEvidence, "Authority evidence", assertAuthorityEvidence);
+  assertProvenance(source);
   return deepFreezeJsonObject({
     protocol: OUROBOROS_INVOCATION_PROTOCOL,
-    ouroboros: request.ouroboros,
-    correlationId: request.correlationId,
-    principal: request.principal,
-    scopes: request.scopes,
-    capability: request.capability,
-    input: request.input,
+    ouroboros,
+    correlationId,
+    principal,
+    scopes,
+    capability,
+    input,
     contexts,
     authorityEvidence,
-    source: request.source,
+    source,
   });
 }
 
-/** Validate and freeze explicit successful output and traces without claiming external execution proof. */
+/** Snapshot and validate the complete successful outcome without claiming proof of external execution. */
 export function createOuroborosSuccessOutcome(
   request: CreateOuroborosSuccessOutcomeRequest,
 ): OuroborosSuccessOutcome {
-  const traces = request.traces ?? [];
-  assertEnvelope(request.ouroboros, request.correlationId, request.capability, traces);
-  assertJsonSafe(request.output, "Outcome output");
-
+  const safe = checkedRequest(request, "Success outcome request");
+  const { ouroboros, correlationId, capability, output } = safe;
+  const traces = safe["traces"] === undefined ? [] : safe["traces"];
+  assertOuroborosReference(ouroboros);
+  assertText(correlationId, "Correlation id");
+  assertCapability(capability);
+  assertJsonSafe(output, "Outcome output");
+  assertArray(traces, "Traces", assertTrace);
   return deepFreezeJsonObject({
     protocol: OUROBOROS_OUTCOME_PROTOCOL,
-    ouroboros: request.ouroboros,
-    correlationId: request.correlationId,
-    capability: request.capability,
+    ouroboros,
+    correlationId,
+    capability,
     status: "success",
-    output: request.output,
+    output,
     traces,
   });
 }
 
-/** Validate and freeze structured portable failure data and diagnostic traces. */
+/** Snapshot and validate structured failure data and diagnostics before retaining a frozen outcome. */
 export function createOuroborosFailureOutcome(
   request: CreateOuroborosFailureOutcomeRequest,
 ): OuroborosFailureOutcome {
-  const traces = request.traces ?? [];
-  assertEnvelope(request.ouroboros, request.correlationId, request.capability, traces);
-  assertText(request.error.code, "Failure code");
-  assertText(request.error.message, "Failure message");
-  assertJsonSafe(request.error.details, "Failure details");
-
+  const safe = checkedRequest(request, "Failure outcome request");
+  const { ouroboros, correlationId, capability, error } = safe;
+  const traces = safe["traces"] === undefined ? [] : safe["traces"];
+  assertOuroborosReference(ouroboros);
+  assertText(correlationId, "Correlation id");
+  assertCapability(capability);
+  assertFailure(error);
+  assertArray(traces, "Traces", assertTrace);
   return deepFreezeJsonObject({
     protocol: OUROBOROS_OUTCOME_PROTOCOL,
-    ouroboros: request.ouroboros,
-    correlationId: request.correlationId,
-    capability: request.capability,
+    ouroboros,
+    correlationId,
+    capability,
     status: "failure",
-    error: request.error,
+    error,
     traces,
   });
 }

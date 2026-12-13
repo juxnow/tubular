@@ -8,17 +8,11 @@
 
 **Declare an agent tool once.** Tubular derives JSON Schema, runtime validation, MCP tools, and OpenAPI 3.1 documentation from the same TypeScript handler and models. Your host chooses the context and decides what the tool can do.
 
-## Technology should meet you where you are.
-
-Too many tools ask people to adapt to them: learn another interface, repeat the same story, remember where everything lives, and somehow make it all work together. What if your tools could meet you with the context you choose, so you could spend less energy translating yourself and more on what you actually want to do?
-
-Your experiences, your preferences, your work, and your perspective matter. Some context belongs to you alone. Some you choose to share. Technology should help you draw that line.
-
-**Version 0.0.0** includes a read-only runtime and a governed runtime with in-process policy checks, exact approvals, and execution receipts. Authentication and durable recovery remain host responsibilities.
+**Experimental developer release.** Version 0.0.0 is [available on npm](https://www.npmjs.com/package/@juxnow/tubular). Start with the read-only runtime and host authorization. The governed runtime adds in-process policy checks, exact approvals, and execution receipts; authentication and durable recovery remain host responsibilities. APIs and experimental wire formats may change during 0.0.x. See [compatibility and support](https://github.com/juxnow/tubular/blob/mainframe/CONTRIBUTING.md#compatibility-and-support), [release notes](https://github.com/juxnow/tubular/blob/mainframe/CHANGELOG.md), and [security reporting](https://github.com/juxnow/tubular/blob/mainframe/SECURITY.md).
 
 ## Install
 
-Use Node.js 24 or newer and ES modules. The registry command below applies once the package is published. For a local build, run `npm pack` in a prepared source checkout and use the resulting `.tgz` path in place of `@juxnow/tubular@0.0.0` in the new project.
+Use Node.js 24 or newer and ES modules. Install the published package in a new project:
 
 ```sh
 npm init -y
@@ -29,36 +23,6 @@ mkdir -p src generated
 ```
 
 [Declare your first tool](#declare-a-capability) or explore the [governed example](https://github.com/juxnow/tubular/tree/mainframe/examples/governed). The package exposes the runtime at `@juxnow/tubular`, compiler APIs at `@juxnow/tubular/compiler`, and the MCP adapter at `@juxnow/tubular/mcp`.
-
-## A Tubular Series ∴
-
-The internet is a series of tubes. My contribution is **A Tubular Series**.
-
-**Tubular** is the family of developer libraries I want to build in each language's own idiom. This package is the TypeScript implementation. The idea is to let people declare capabilities in the language they already use. Agreement between implementations will take shared contracts and conformance tests.
-
-**Kaleidoscope** is the larger suite I envision. Here's how the pieces fit together.
-
-- **Ouroboros** is one person's context arena across the agents they authorize. As you take in a new perspective, you choose what to carry forward and what to shed. Its [experimental contract](https://github.com/juxnow/tubular/blob/mainframe/docs/OUROBOROS_CONTRACT.md) describes capabilities, context requirements, authority, and effects. Today the host can select and seal context in memory. Shared storage and atomic updates across agents are future work.
-- **Through the Looking Glass** is the envisioned portal. The compiler already turns a verified Ouroboros definition into a catalog, proposal-only MCP descriptors, and OpenAPI documentation.
-- **Serenity** is the personal agent I envision building on top of the suite.
-
-**AAPI** means Agentic Application Programming Interface. **MCCP** means Model Context & Convergence Protocol. Both are technologies in this work. MCCP remains unfinished. The working MCP adapter uses the separate Model Context Protocol.
-
-## Where the idea came from
-
-[Luke Autry](https://github.com/lukeautry) and the [tsoa contributors](https://github.com/lukeautry/tsoa#philosophy) showed me how much you can get out of a TypeScript declaration when it drives both the API contract and the running code. Tubular grew out of a question I kept asking while using tsoa. What if I could declare a capability once and an agent could discover it, understand its inputs, and propose an action my host could actually review?
-
-Thank you, Luke, and everyone who has contributed to tsoa, for building something that made me want to build something.
-
-It's flower power with a compiler. It's a little bit of skate-park radical, a little bit of software architecture, and a whole lot of care about what travels through the context-delivery lane.
-
-**√(Tone²) = |Tone|.** For a nonnegative Tone, the radical takes you right back to Tone. The tone? Totally tubular.
-
-And because the details matter: **13 ∈ ℙ**, where ℙ is the set of prime numbers. A favorite number and a little signature in the margins.
-
-∴ From [villageAlchemist](https://github.com/villagealchemist), in the JUX universe.
-
-The name nods to the internet's [series-of-tubes video](https://youtu.be/_cZC67wXUTs?si=aCPRfvk6Q9mD_2Sj). Different tubes; excellent energy.
 
 ## Try the example
 
@@ -286,3 +250,39 @@ console.log(definition.capabilities.map(({ id, contexts, authority }) => ({ id, 
 ## License
 
 Copyright (c) 2026 Meghan Johnson. Tubular’s software, examples, and documentation are available under the [MIT License](https://github.com/juxnow/tubular/blob/mainframe/LICENSE). The Tubular logo and brand artwork are excluded from this grant and from the npm distribution.
+
+## Technology should meet you where you are.
+
+Too many tools ask people to adapt to them: learn another interface, repeat the same story, remember where everything lives, and somehow make it all work together. What if your tools could meet you with the context you choose, so you could spend less energy translating yourself and more on what you actually want to do?
+
+Your experiences, your preferences, your work, and your perspective matter. Some context belongs to you alone. Some you choose to share. Technology should help you draw that line.
+
+## A Tubular Series ∴
+
+The internet is a series of tubes. My contribution is **A Tubular Series**.
+
+**Tubular** is the family of developer libraries I want to build in each language's own idiom. This package is the TypeScript implementation. The idea is to let people declare capabilities in the language they already use. Agreement between implementations will take shared contracts and conformance tests.
+
+**Kaleidoscope** is the larger suite I envision. Here's how the pieces fit together.
+
+- **Ouroboros** is one person's context arena across the agents they authorize. As you take in a new perspective, you choose what to carry forward and what to shed. Its [experimental contract](https://github.com/juxnow/tubular/blob/mainframe/docs/OUROBOROS_CONTRACT.md) describes capabilities, context requirements, authority, and effects. Today the host can select and seal context in memory. Shared storage and atomic updates across agents are future work.
+- **Through the Looking Glass** is the envisioned portal. The compiler already turns a verified Ouroboros definition into a catalog, proposal-only MCP descriptors, and OpenAPI documentation.
+- **Serenity** is the personal agent I envision building on top of the suite.
+
+**AAPI** means Agentic Application Programming Interface. **MCCP** means Model Context & Convergence Protocol. Both are technologies in this work. MCCP remains unfinished. The working MCP adapter uses the separate Model Context Protocol.
+
+## Where the idea came from
+
+[Luke Autry](https://github.com/lukeautry) and the [tsoa contributors](https://github.com/lukeautry/tsoa#philosophy) showed me how much you can get out of a TypeScript declaration when it drives both the API contract and the running code. Tubular grew out of a question I kept asking while using tsoa. What if I could declare a capability once and an agent could discover it, understand its inputs, and propose an action my host could actually review?
+
+Thank you, Luke, and everyone who has contributed to tsoa, for building something that made me want to build something.
+
+It's flower power with a compiler. It's a little bit of skate-park radical, a little bit of software architecture, and a whole lot of care about what travels through the context-delivery lane.
+
+**√(Tone²) = |Tone|.** For a nonnegative Tone, the radical takes you right back to Tone. The tone? Totally tubular.
+
+And because the details matter: **13 ∈ ℙ**, where ℙ is the set of prime numbers. A favorite number and a little signature in the margins.
+
+∴ From [villageAlchemist](https://github.com/villagealchemist), in the JUX universe.
+
+The name nods to the internet's [series-of-tubes video](https://youtu.be/_cZC67wXUTs?si=aCPRfvk6Q9mD_2Sj). Different tubes; excellent energy.

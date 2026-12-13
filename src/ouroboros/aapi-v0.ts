@@ -1,6 +1,7 @@
 import { deepFreezeJsonObject, type JsonValue } from "../core/json.js";
 import { assertOuroborosReference, type OuroborosReference } from "./definition.js";
 import {
+  assertJsonSafe,
   type ContextRecord,
   createOuroborosInvocation,
   createOuroborosSuccessOutcome,
@@ -213,6 +214,7 @@ export function aapiV0InvocationToOuroboros<TInput>(
   ouroboros: OuroborosReference,
   capabilityVersion: string,
 ): OuroborosInvocation {
+  assertJsonSafe(invocation, "AAPI invocation");
   return createOuroborosInvocation({
     ouroboros,
     correlationId: invocation.correlationId,
@@ -259,6 +261,7 @@ export function aapiV0ResultToOuroboros<TOutput>(
   ouroboros: OuroborosReference,
   capabilityVersion: string,
 ): OuroborosSuccessOutcome {
+  assertJsonSafe(result, "AAPI result");
   const traces: readonly OpaqueTrace[] =
     result.providerRequestId === undefined
       ? []

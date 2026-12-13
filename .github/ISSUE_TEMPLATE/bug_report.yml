@@ -1,0 +1,35 @@
+name: Bug report
+description: Report a reproducible problem with Tubular.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For suspected vulnerabilities, follow [SECURITY.md](https://github.com/juxnow/tubular/blob/mainframe/SECURITY.md). Keep secrets and private context out of public reports.
+  - type: input
+    id: package-version
+    attributes:
+      label: Tubular version
+      description: Include the installed package version or source commit.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Node.js version, operating system, package manager, and MCP client if relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction
+      description: Minimal source and commands, or a public example repository. Use synthetic data.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected and actual behavior
+      description: Include sanitized errors. For governed execution, say whether dispatch began and whether its outcome is known.
+    validations:
+      required: true

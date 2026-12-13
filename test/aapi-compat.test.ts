@@ -59,6 +59,26 @@ describe.each(scenarioSeeds)("AAPI v0 clean-room compatibility (seed %i)", (seed
     expect("parentResourceId" in roundTrip).toBe(false);
   });
 
+  it("rejects a legacy payload getter before translating its references", () => {
+    let reads = 0;
+    const invocation = Object.defineProperty(
+      { correlationId: "getter", principal, scope, capability: "activity.summarize", source },
+      "input",
+      {
+        enumerable: true,
+        /** Adversarial boundary accessor must not execute during legacy translation. */
+        get() {
+          reads += 1;
+          return {};
+        },
+      },
+    );
+    expect(() =>
+      Reflect.apply(aapiV0InvocationToOuroboros, undefined, [invocation, ouroboros, "1.0.0"]),
+    ).toThrow(/JSON-safe/);
+    expect(reads).toBe(0);
+  });
+
   it("round-trips an invocation with nested JSON input", () => {
     const invocation: AapiV0Invocation<{
       /** Fixture audience retained as capability input during legacy-to-portable translation. */
@@ -150,7 +170,7 @@ describe.each(scenarioSeeds)("AAPI v0 clean-room compatibility (seed %i)", (seed
     };
 
     expect(() => aapiV0InvocationToOuroboros(invocation, ouroboros, "1.0.0")).toThrow(
-      /Invocation input must be JSON-safe/u,
+      /AAPI invocation must be JSON-safe/u,
     );
   });
 

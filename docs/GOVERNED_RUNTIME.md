@@ -50,6 +50,8 @@ All kernel state is process-local. Replay suppression and audit continuity do no
 
 Resource matching currently accepts canonical workspace URIs and bounded workspace patterns. Generalized resource kinds and policy plugins are open work. The host's resource resolver and effect/disclosure declarations must accurately describe what the handler does. Neither the type compiler nor the kernel proves that trusted handler code accesses only its declared resource. This bridge does not implement provider calls, network transports, secrets ingestion, or personal context-plane delivery.
 
+Approval challenges expire at the earlier of the configured approval TTL and the lease expiry. Approval checks the live lease policy again, including revocation and remaining uses. An expired challenge, revoked lease, or exhausted lease cannot receive a new approval. Execution still performs its own policy recheck; approval never reserves a future lease use.
+
 ## Machine-readable projections
 
 The capability manifest carries documented schemas, source description/title, effect, source provenance, approval requirement, and the governed execution marker. OpenAPI carries the relevant metadata and marks both the document and synthetic operations as documentation projections with no network endpoint. Its hypothetical 422 schema is generated from the runtime's named input-validation failure type. Extensions do not enforce authorization or approval. These paths are not deployed routes and do not implement a complete HTTP approval/error protocol. Hosts implementing HTTP must define that protocol and enforce the same runtime boundary.

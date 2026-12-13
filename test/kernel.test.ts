@@ -6,6 +6,7 @@ import { buildContextManifest } from "../src/context/manifest.js";
 import {
   HumanApprovalAuthority,
   LeaseIssuerAuthority,
+  type ProposalAccepted,
   TotallyTubularKernel,
 } from "../src/runtime/kernel.js";
 import { createFixture } from "./support.js";
@@ -21,7 +22,92 @@ function proposeAllowedNote(fixture: ReturnType<typeof createFixture>, text = "a
   });
 }
 
+/** Submit the exact challenge through the fixture's registered human authority. */
+function approveProposal(fixture: ReturnType<typeof createFixture>, proposed: ProposalAccepted) {
+  if (proposed.challenge === null) throw new Error("Expected approval challenge");
+  return fixture.kernel.approve({
+    challengeId: proposed.challenge.id,
+    proposalId: proposed.proposal.id,
+    proposalDigest: proposed.proposal.digest,
+    proposalRevision: proposed.proposal.revision,
+    authority: fixture.approvalAuthority,
+  });
+}
+
 describe("trusted execution kernel", () => {
+  it.each([100, 900_000, 3_600_000])(
+    "caps approval expiry by a %i ms lease and the configured TTL",
+    (expiresInMs) => {
+      const f = createFixture({ expiresInMs });
+      const proposed = proposeAllowedNote(f);
+      if (!proposed.ok || proposed.challenge === null) throw new Error("Expected challenge");
+      expect(Date.parse(proposed.challenge.expiresAt) - f.clock.now().getTime()).toBe(
+        Math.min(expiresInMs, 900_000),
+      );
+    },
+  );
+
+  it("allows exact approval and execution immediately before the lease deadline", async () => {
+    const f = createFixture({ expiresInMs: 100 });
+    const proposed = proposeAllowedNote(f);
+    if (!proposed.ok) throw new Error("Expected proposal");
+    f.clock.advance(99);
+    expect(approveProposal(f, proposed).ok).toBe(true);
+    expect(await f.kernel.execute(proposed.proposal.id)).toMatchObject({
+      ok: true,
+      replayed: false,
+    });
+    expect(f.kernel.audit.verify().valid).toBe(true);
+  });
+
+  it.each([100, 101])("rejects approval at or after lease expiry (%i ms)", async (elapsed) => {
+    const f = createFixture({ expiresInMs: 100 });
+    const proposed = proposeAllowedNote(f);
+    if (!proposed.ok) throw new Error("Expected proposal");
+    f.clock.advance(elapsed);
+    expect(approveProposal(f, proposed)).toMatchObject({
+      ok: false,
+      failure: { code: "APPROVAL_EXPIRED" },
+    });
+    expect(await f.kernel.execute(proposed.proposal.id)).toMatchObject({
+      ok: false,
+      failure: { details: { policyReasonCode: "LEASE_EXPIRED" } },
+    });
+    expect(f.kernel.audit.entries().some((event) => event.type === "approval.granted")).toBe(false);
+    expect(f.workspace.read("workspace://allowed/note.md")).toBeUndefined();
+  });
+
+  it("rejects approval after lease revocation and audits the live policy decision", () => {
+    const f = createFixture();
+    const proposed = proposeAllowedNote(f);
+    if (!proposed.ok) throw new Error("Expected proposal");
+    f.kernel.revokeLease(f.lease.id, f.leaseIssuerAuthority);
+    expect(approveProposal(f, proposed)).toMatchObject({
+      ok: false,
+      failure: { code: "POLICY_DENIED", details: { policyReasonCode: "LEASE_REVOKED" } },
+    });
+    expect(f.kernel.audit.entries().at(-1)).toMatchObject({
+      type: "approval.rejected",
+      payload: { reasonCode: "LEASE_REVOKED" },
+    });
+    expect(f.kernel.audit.verify().valid).toBe(true);
+  });
+
+  it("rejects a pending approval after a separate proposal spends the shared lease", async () => {
+    const f = createFixture({ maxUses: 1 });
+    const first = proposeAllowedNote(f);
+    const second = proposeAllowedNote(f);
+    if (!first.ok || !second.ok) throw new Error("Expected independent proposals");
+    expect(approveProposal(f, first).ok).toBe(true);
+    expect((await f.kernel.execute(first.proposal.id)).ok).toBe(true);
+    expect(approveProposal(f, second)).toMatchObject({
+      ok: false,
+      failure: { code: "POLICY_DENIED", details: { policyReasonCode: "LEASE_EXHAUSTED" } },
+    });
+    expect(f.workspace.read("workspace://allowed/note.md")?.revision).toBe(1);
+    expect(f.kernel.audit.verify().valid).toBe(true);
+  });
+
   it("validates host identity namespaces and permits deterministic independent kernel namespaces", () => {
     const first = createFixture({ proposalNamespace: "host_A" });
     const second = createFixture({ proposalNamespace: "host_B" });

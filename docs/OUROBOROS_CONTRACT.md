@@ -290,3 +290,11 @@ A strong demonstration would include:
 5. A Totally Tubular runtime execution proving that projection metadata cannot bypass canonical authority or effects.
 
 That demonstration would establish the intended abstraction: one semantic contract, multiple runtimes and adapters, no transport-specific domain model, and no confusion between the protocol and an operator interface.
+
+## Portable message validation
+
+Invocation and outcome constructors first snapshot the full request through the same JSON inspection used by typed runtime validation. The constructors check reference fields, correlation identifiers, failure flags, and arrays against that detached data before freezing their result. Numeric identifiers are rejected rather than coerced. Optional request fields must be omitted instead of explicitly set to undefined.
+
+The shared JSON boundary rejects accessors without invoking them, custom prototypes, hidden or symbol properties, sparse or decorated arrays, cycles, nonfinite numbers, and nesting beyond 100 levels. The retained value is the inspected snapshot, so a later mutation cannot change the message. Inspecting a JavaScript proxy can execute its traps; this inspection is not an isolation boundary for untrusted executable code.
+
+These checks establish shape and serialization safety. Hosts still authenticate identities, select context, verify evidence, and authorize effects separately.

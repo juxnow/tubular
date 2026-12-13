@@ -5,6 +5,7 @@ export type { ToolInvocationResult } from "../contracts/tool-results.js";
 
 import type { ToolDocumentation } from "../contracts/documentation.js";
 import type { JsonValue } from "../core/json.js";
+import { snapshotJson } from "../core/json-data.js";
 import { validateSchema } from "../type-validation/index.js";
 
 /** Internal adapter hook. Only invoke after canonical input validation. */
@@ -230,71 +231,11 @@ function freezeJson(value: JsonValue): JsonValue {
   return value;
 }
 
-/** Copy plain JSON schema data via descriptors without invoking getters; reject cycles, symbols, and nesting beyond 100 levels. */
-function copySchemaData(value: unknown, ancestors: WeakSet<object>, depth: number): JsonValue {
-  if (depth > 100) throw new TypeError("Schema nesting limit exceeded");
-  if (value === null || typeof value === "boolean" || typeof value === "string") return value;
-  if (typeof value === "number" && Number.isFinite(value)) return value;
-  if (typeof value !== "object" || ancestors.has(value))
-    throw new TypeError("Schema must be plain JSON");
-  const isArray = Array.isArray(value);
-  const prototype: unknown = Object.getPrototypeOf(value);
-  if (
-    isArray ? prototype !== Array.prototype : prototype !== Object.prototype && prototype !== null
-  ) {
-    throw new TypeError("Schema must be plain JSON");
-  }
-  const properties = Object.getOwnPropertyDescriptors(value);
-  const keys = Reflect.ownKeys(properties);
-  if (keys.some((key) => typeof key !== "string")) throw new TypeError("Schema must be plain JSON");
-  ancestors.add(value);
-  try {
-    if (isArray) {
-      const length: unknown = properties["length"]?.value;
-      if (
-        typeof length !== "number" ||
-        !Number.isSafeInteger(length) ||
-        length < 0 ||
-        keys.length !== length + 1
-      ) {
-        throw new TypeError("Schema must be plain JSON");
-      }
-      const result: JsonValue[] = [];
-      for (let i = 0; i < length; i += 1) {
-        const property = properties[String(i)];
-        if (!property || !("value" in property) || !property.enumerable)
-          throw new TypeError("Schema must be plain JSON");
-        result.push(copySchemaData(property.value, ancestors, depth + 1));
-      }
-      return result;
-    }
-    const result: Record<string, JsonValue> = {};
-    for (const key of keys) {
-      if (typeof key !== "string") throw new TypeError("Schema must be plain JSON");
-      const property = properties[key];
-      if (!property || !("value" in property) || !property.enumerable)
-        throw new TypeError("Schema must be plain JSON");
-      Object.defineProperty(result, key, {
-        value: copySchemaData(property.value, ancestors, depth + 1),
-        enumerable: true,
-        writable: true,
-        configurable: true,
-      });
-    }
-    return result;
-  } finally {
-    ancestors.delete(value);
-  }
-}
-
 /** Validate, detach, and freeze a supported schema; reject unsupported vocabulary before any invocation. */
 export function snapshotSchema(schema: unknown, name: string): JsonValue {
-  let snapshot: JsonValue;
-  try {
-    snapshot = copySchemaData(schema, new WeakSet(), 0);
-  } catch {
-    throw new TypeError(`Schema for ${name} must be a plain JSON Schema object`);
-  }
+  const copied = snapshotJson(schema);
+  if (!copied.ok) throw new TypeError(`Schema for ${name} must be a plain JSON Schema object`);
+  const snapshot = copied.value;
   const checked = validateSchema(snapshot, null);
   if (!checked.ok && checked.issues.some((issue) => issue.code === "invalid_schema")) {
     throw new TypeError(`Schema for ${name} is invalid or unsupported`);

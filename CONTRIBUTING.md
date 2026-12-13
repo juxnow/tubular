@@ -22,6 +22,10 @@ is no tracker integration configured yet.
 
 ## Checks
 
+For suspected vulnerabilities, follow [SECURITY.md](SECURITY.md). Public bug
+reports should include a minimal reproduction with synthetic data, the package
+version, and the runtime environment.
+
 Use Node.js 24 or newer. Install the locked dependencies in a fresh checkout
 and run the full gate before opening or updating a pull request.
 
@@ -45,6 +49,23 @@ re-stage changes. Installing or packing the package leaves Git settings alone.
 ```sh
 npm run hooks:install
 ```
+
+## Compatibility and support
+
+Tubular 0.0.x is an experimental developer release for Node.js 24 or newer and
+ES modules. APIs and experimental wire formats may change during this series,
+including in patch releases. Pin an exact version for reproducible integrations
+and review the [changelog](CHANGELOG.md) before upgrading.
+
+Fixes target the newest published release. There is no separate maintenance
+branch or backport commitment for older versions. Describe compatibility changes
+and migration steps in the Unreleased changelog when changing public behavior.
+Rejecting invalid input or invalid authority is a correctness fix, but callers
+still need to know when a previously accepted request will fail.
+
+Package versions, the Ouroboros vocabulary, and individual capability versions
+have different meanings. See the [portable compatibility rules](docs/OUROBOROS_CONTRACT.md#compatibility-rules).
+Experimental status never relaxes host authorization requirements.
 
 ## Release rehearsal
 

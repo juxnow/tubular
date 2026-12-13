@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { snapshotJson } from "./json-data.js";
 
 /** JSON scalar values; numbers must additionally be finite at runtime boundaries. */
 export type JsonPrimitive = string | number | boolean | null;
@@ -93,45 +94,9 @@ export function isJsonObject(value: unknown): value is JsonObject {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** Legacy recursive JSON-shape check. It reads enumerable values and can invoke getters; use validateSchema or assertJsonSafe at untrusted boundaries. */
+/** Check finite plain JSON using data descriptors; retain a detached snapshot when accepting caller-owned values. */
 export function isJsonValue(value: unknown): value is JsonValue {
-  return isJsonValueInternal(value, new WeakSet<object>());
-}
-
-/** Traverse enumerable values with ancestor tracking; this legacy helper is not safe inspection of arbitrary hostile JavaScript objects. */
-function isJsonValueInternal(value: unknown, ancestors: WeakSet<object>): value is JsonValue {
-  if (value === null || typeof value === "string" || typeof value === "boolean") {
-    return true;
-  }
-  if (typeof value === "number") {
-    return Number.isFinite(value);
-  }
-  if (Array.isArray(value)) {
-    if (ancestors.has(value)) {
-      return false;
-    }
-    ancestors.add(value);
-    const valid = value.every((item) => isJsonValueInternal(item, ancestors));
-    ancestors.delete(value);
-    return valid;
-  }
-  if (!isJsonObject(value)) {
-    return false;
-  }
-  const prototype = Object.getPrototypeOf(value);
-  if (
-    (prototype !== Object.prototype && prototype !== null) ||
-    Object.getOwnPropertySymbols(value).length > 0 ||
-    ancestors.has(value)
-  ) {
-    return false;
-  }
-  ancestors.add(value);
-  const valid = Object.values(value).every(
-    (child) => child !== undefined && isJsonValueInternal(child, ancestors),
-  );
-  ancestors.delete(value);
-  return valid;
+  return snapshotJson(value).ok;
 }
 
 /** Recursively copy and freeze JSON containers; callers must supply already validated JSON data. */
