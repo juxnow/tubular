@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "rootDir": ".",
+    "exactOptionalPropertyTypes": true
+  },
+  "include": [],
+  "files": ["mcp-server.ts", "verify-mcp.ts"]
+}

@@ -53,6 +53,10 @@ This is bounded, repeatable sampling of meaningful values, not unconstrained fuz
 
 `npm run consumer:check` packs the library into a temporary consumer workspace, invokes the built CLI, compiles generated bindings, executes the runtime, and verifies handler protection and drift failure. Filesystem writes are intrinsic to that package-installation boundary. This separate check exercises the Node adapter that in-memory pipeline tests cannot verify. It uses lockfile-installed dependencies offline, not a fresh dependency resolution or an external provider.
 
+It also copies the authored `examples/hello` MCP host, handler, and verification client into that temporary workspace, generates fresh bindings through the packed CLI, and compiles against public package exports. The client then starts a real stdio child process and verifies discovery, schema validation, host denial, successful and concurrent calls, and shutdown. No duplicate handwritten tool schema is used. Each subprocess command has a bounded timeout; this process integration stays outside the fast in-memory Vitest pipeline tests.
+
+`npm run example:mcp:check` checks the source example's artifact drift and runs the same transport verification before the packed-consumer check. These checks use synthetic host-selected project data and do not certify any third-party MCP application's UI, production authentication, or durable effects.
+
 The default Vitest timeout remains unchanged. Diagnose unnecessary project compilation, subprocesses, and shared resources before considering a larger timeout. Use the same worker count when comparing local runs:
 
 ```sh
