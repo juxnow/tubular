@@ -95,6 +95,12 @@ describe("TypeScript source contract checker", () => {
       }),
     ]);
 
+    const portableImportingAdapter = auditSourceText(
+      `import { buildMcpServer } from "../mcp/server.js";\nexport const ref = buildMcpServer;\n`,
+      "src/ouroboros/bad-import.ts",
+    );
+    expect(portableImportingAdapter).toEqual([expect.objectContaining({ rule: "layer-boundary" })]);
+
     const projectionImportingKernel = auditSourceText(
       `import { TotallyTubularKernel } from "../runtime/kernel.js";\nexport const ref = TotallyTubularKernel;\n`,
       "src/typed-projections/bad-import.ts",

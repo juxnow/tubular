@@ -1,16 +1,16 @@
 import { deepFreezeJsonObject, type JsonValue } from "../core/json.js";
-import type { PerspectiveReference } from "./definition.js";
+import { assertOuroborosReference, type OuroborosReference } from "./definition.js";
 import {
   type ContextRecord,
-  createPerspectiveInvocation,
-  createPerspectiveSuccessOutcome,
+  createOuroborosInvocation,
+  createOuroborosSuccessOutcome,
   type ExternalIdentityReference,
   type OpaqueTrace,
-  PERSPECTIVE_INVOCATION_PROTOCOL,
-  PERSPECTIVE_OUTCOME_PROTOCOL,
-  type PerspectiveInvocation,
-  type PerspectiveOutcome,
-  type PerspectiveSuccessOutcome,
+  OUROBOROS_INVOCATION_PROTOCOL,
+  OUROBOROS_OUTCOME_PROTOCOL,
+  type OuroborosInvocation,
+  type OuroborosOutcome,
+  type OuroborosSuccessOutcome,
   type PrincipalReference,
   type ProvenanceReference,
   type ScopeReference,
@@ -103,7 +103,7 @@ export interface AapiV0Result<TOutput> {
 }
 
 /** Translate a legacy provider subject to a frozen namespaced reference without authenticating it. */
-export function aapiV0ExternalIdentityToPerspective(
+export function aapiV0ExternalIdentityToOuroboros(
   identity: AapiV0ExternalIdentity,
 ): ExternalIdentityReference {
   return deepFreezeJsonObject({
@@ -113,7 +113,7 @@ export function aapiV0ExternalIdentityToPerspective(
 }
 
 /** Translate a namespaced subject into the legacy provider shape without adding authority. */
-export function perspectiveExternalIdentityToAapiV0(
+export function ouroborosExternalIdentityToAapiV0(
   identity: ExternalIdentityReference,
 ): AapiV0ExternalIdentity {
   return Object.freeze({
@@ -123,32 +123,32 @@ export function perspectiveExternalIdentityToAapiV0(
 }
 
 /** Translate a legacy principal into a frozen portable principal with one external identity. */
-export function aapiV0PrincipalToPerspective(principal: AapiV0Principal): PrincipalReference {
+export function aapiV0PrincipalToOuroboros(principal: AapiV0Principal): PrincipalReference {
   return deepFreezeJsonObject({
     id: principal.id,
-    externalIdentities: [aapiV0ExternalIdentityToPerspective(principal.externalIdentity)],
+    externalIdentities: [aapiV0ExternalIdentityToOuroboros(principal.externalIdentity)],
   });
 }
 
 /** Translate only principals with exactly one external identity; reject unrepresentable multi-identity values. */
-export function perspectivePrincipalToAapiV0(principal: PrincipalReference): AapiV0Principal {
+export function ouroborosPrincipalToAapiV0(principal: PrincipalReference): AapiV0Principal {
   const identity = principal.externalIdentities[0];
   if (principal.externalIdentities.length !== 1 || identity === undefined) {
     throw new TypeError("An AAPI v0 principal must have exactly one external identity");
   }
   return Object.freeze({
     id: principal.id,
-    externalIdentity: perspectiveExternalIdentityToAapiV0(identity),
+    externalIdentity: ouroborosExternalIdentityToAapiV0(identity),
   });
 }
 
 /** Preserve a legacy scope's identifier and kind in a frozen portable reference. */
-export function aapiV0ScopeToPerspective(scope: AapiV0Scope): ScopeReference {
+export function aapiV0ScopeToOuroboros(scope: AapiV0Scope): ScopeReference {
   return deepFreezeJsonObject({ id: scope.id, kind: scope.kind });
 }
 
 /** Translate only the three legacy scope kinds; reject newer kinds instead of silently coercing them. */
-export function perspectiveScopeToAapiV0(scope: ScopeReference): AapiV0Scope {
+export function ouroborosScopeToAapiV0(scope: ScopeReference): AapiV0Scope {
   if (!isAapiV0ScopeKind(scope.kind)) {
     throw new TypeError(`Unsupported AAPI v0 scope kind: ${scope.kind}`);
   }
@@ -156,7 +156,7 @@ export function perspectiveScopeToAapiV0(scope: ScopeReference): AapiV0Scope {
 }
 
 /** Translate source metadata, using explicit null for an absent parent reference. */
-export function aapiV0SourceToPerspective(source: AapiV0SourceReference): ProvenanceReference {
+export function aapiV0SourceToOuroboros(source: AapiV0SourceReference): ProvenanceReference {
   return deepFreezeJsonObject({
     namespace: source.provider,
     resourceKind: source.resourceType,
@@ -166,7 +166,7 @@ export function aapiV0SourceToPerspective(source: AapiV0SourceReference): Proven
 }
 
 /** Translate source metadata, omitting the legacy parent property when the portable parent is null. */
-export function perspectiveSourceToAapiV0(source: ProvenanceReference): AapiV0SourceReference {
+export function ouroborosSourceToAapiV0(source: ProvenanceReference): AapiV0SourceReference {
   if (source.parentResourceId === null) {
     return Object.freeze({
       provider: source.namespace,
@@ -183,18 +183,18 @@ export function perspectiveSourceToAapiV0(source: ProvenanceReference): AapiV0So
 }
 
 /** Preserve text, attribution, time, and provenance in a frozen portable context record. */
-export function aapiV0ContextItemToPerspective(item: AapiV0ContextItem): ContextRecord {
+export function aapiV0ContextItemToOuroboros(item: AapiV0ContextItem): ContextRecord {
   return deepFreezeJsonObject({
     id: item.id,
     attribution: { label: item.authorLabel },
     occurredAt: item.occurredAt,
     content: item.content,
-    provenance: aapiV0SourceToPerspective(item.source),
+    provenance: aapiV0SourceToOuroboros(item.source),
   });
 }
 
 /** Translate text context only; reject nonstring payloads that the legacy shape cannot preserve. */
-export function perspectiveContextItemToAapiV0(item: ContextRecord): AapiV0ContextItem {
+export function ouroborosContextItemToAapiV0(item: ContextRecord): AapiV0ContextItem {
   if (typeof item.content !== "string") {
     throw new TypeError("An AAPI v0 context item must contain text content");
   }
@@ -203,61 +203,62 @@ export function perspectiveContextItemToAapiV0(item: ContextRecord): AapiV0Conte
     authorLabel: item.attribution.label,
     occurredAt: item.occurredAt,
     content: item.content,
-    source: perspectiveSourceToAapiV0(item.provenance),
+    source: ouroborosSourceToAapiV0(item.provenance),
   });
 }
 
 /** Bind a legacy request to an explicit portable contract and capability version without adding authority evidence. */
-export function aapiV0InvocationToPerspective<TInput>(
+export function aapiV0InvocationToOuroboros<TInput>(
   invocation: AapiV0Invocation<TInput>,
-  perspective: PerspectiveReference,
+  ouroboros: OuroborosReference,
   capabilityVersion: string,
-): PerspectiveInvocation {
-  return createPerspectiveInvocation({
-    perspective,
+): OuroborosInvocation {
+  return createOuroborosInvocation({
+    ouroboros,
     correlationId: invocation.correlationId,
-    principal: aapiV0PrincipalToPerspective(invocation.principal),
-    scopes: [aapiV0ScopeToPerspective(invocation.scope)],
+    principal: aapiV0PrincipalToOuroboros(invocation.principal),
+    scopes: [aapiV0ScopeToOuroboros(invocation.scope)],
     capability: { id: invocation.capability, version: capabilityVersion },
     input: invocation.input,
     contexts: [],
     authorityEvidence: [],
-    source: aapiV0SourceToPerspective(invocation.source),
+    source: aapiV0SourceToOuroboros(invocation.source),
   });
 }
 
 /** Translate one-scope invocations only; reject context or authority references the legacy envelope would lose. */
-export function perspectiveInvocationToAapiV0(
-  invocation: PerspectiveInvocation,
+export function ouroborosInvocationToAapiV0(
+  invocation: OuroborosInvocation,
 ): AapiV0Invocation<JsonValue> {
-  if (invocation.protocol !== PERSPECTIVE_INVOCATION_PROTOCOL) {
-    throw new TypeError("Unsupported Perspective invocation protocol");
+  if (invocation.protocol !== OUROBOROS_INVOCATION_PROTOCOL) {
+    throw new TypeError("Unsupported Ouroboros invocation protocol");
   }
+  assertOuroborosReference(invocation.ouroboros);
   const scope = invocation.scopes[0];
   if (invocation.scopes.length !== 1 || scope === undefined) {
     throw new TypeError("AAPI v0 requires exactly one scope");
   }
   if (invocation.contexts.length > 0 || invocation.authorityEvidence.length > 0) {
     throw new TypeError(
-      "AAPI v0 cannot losslessly represent Perspective context or authority references",
+      "AAPI v0 cannot losslessly represent Ouroboros context or authority references",
     );
   }
   return Object.freeze({
     correlationId: invocation.correlationId,
-    principal: perspectivePrincipalToAapiV0(invocation.principal),
-    scope: perspectiveScopeToAapiV0(scope),
+    principal: ouroborosPrincipalToAapiV0(invocation.principal),
+    scope: ouroborosScopeToAapiV0(scope),
     capability: invocation.capability.id,
     input: invocation.input,
-    source: perspectiveSourceToAapiV0(invocation.source),
+    source: ouroborosSourceToAapiV0(invocation.source),
   });
 }
 
 /** Translate a legacy success and optional provider trace into a checked portable success envelope. */
-export function aapiV0ResultToPerspective<TOutput>(
+export function aapiV0ResultToOuroboros<TOutput>(
   result: AapiV0Result<TOutput>,
-  perspective: PerspectiveReference,
+  ouroboros: OuroborosReference,
   capabilityVersion: string,
-): PerspectiveSuccessOutcome {
+): OuroborosSuccessOutcome {
   const traces: readonly OpaqueTrace[] =
     result.providerRequestId === undefined
       ? []
@@ -268,8 +269,8 @@ export function aapiV0ResultToPerspective<TOutput>(
             id: result.providerRequestId,
           },
         ];
-  return createPerspectiveSuccessOutcome({
-    perspective,
+  return createOuroborosSuccessOutcome({
+    ouroboros,
     correlationId: result.correlationId,
     capability: { id: result.capability, version: capabilityVersion },
     output: result.output,
@@ -278,10 +279,11 @@ export function aapiV0ResultToPerspective<TOutput>(
 }
 
 /** Translate successful outcomes with at most one compatible trace; reject failures and lossy trace conversions. */
-export function perspectiveOutcomeToAapiV0(outcome: PerspectiveOutcome): AapiV0Result<JsonValue> {
-  if (outcome.protocol !== PERSPECTIVE_OUTCOME_PROTOCOL) {
-    throw new TypeError("Unsupported Perspective outcome protocol");
+export function ouroborosOutcomeToAapiV0(outcome: OuroborosOutcome): AapiV0Result<JsonValue> {
+  if (outcome.protocol !== OUROBOROS_OUTCOME_PROTOCOL) {
+    throw new TypeError("Unsupported Ouroboros outcome protocol");
   }
+  assertOuroborosReference(outcome.ouroboros);
   if (outcome.status !== "success") {
     throw new TypeError("AAPI v0 has no lossless failure-result representation");
   }

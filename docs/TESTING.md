@@ -37,7 +37,7 @@ These source revisions are a foundation for controlled fixture evolution, not a 
 
 ## Seeded domain data
 
-`scenarios.ts` samples synthetic display names, workspace labels, allowed query terms, category filters, correlation UUIDs, and decimal provider identifiers. Provider records preserve message-to-channel-to-guild relationships. Perspective references are sealed through the actual catalog implementation, rather than invented digest strings. Compatibility tests exercise envelope translation; they do not establish authentication, execute legacy capabilities, or validate their membership in the referenced catalog.
+`scenarios.ts` samples synthetic display names, workspace labels, allowed query terms, category filters, correlation UUIDs, and decimal provider identifiers. Provider records preserve message-to-channel-to-guild relationships. The catalog implementation produces the Ouroboros references used by the fixtures. Compatibility tests exercise envelope translation. They do not establish authentication, execute legacy capabilities, or validate their membership in the referenced catalog.
 
 Regression seeds are explicit and appear in test names. Sampling scales the full random word instead of selecting its low bits, avoiding the short cycles that otherwise repeat boolean and four-value choices at fixed call strides. Runtime and MCP scenarios use the same source-derived constraints, and negative cases change one field or authority claim at a time. Optional fields stay omitted when testing handler defaults. Each factory call returns new mutable request data; authorization comes from separately supplied host context.
 

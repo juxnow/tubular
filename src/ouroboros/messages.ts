@@ -4,12 +4,12 @@ import {
   type JsonObject,
   type JsonValue,
 } from "../core/json.js";
-import { PERSPECTIVE_PROTOCOL, type PerspectiveReference } from "./definition.js";
+import { assertOuroborosReference, type OuroborosReference } from "./definition.js";
 
 /** Version discriminator for experimental portable invocation messages. */
-export const PERSPECTIVE_INVOCATION_PROTOCOL = "perspective.invocation/v0" as const;
+export const OUROBOROS_INVOCATION_PROTOCOL = "ouroboros.invocation/v0" as const;
 /** Version discriminator for experimental portable result messages. */
-export const PERSPECTIVE_OUTCOME_PROTOCOL = "perspective.outcome/v0" as const;
+export const OUROBOROS_OUTCOME_PROTOCOL = "ouroboros.outcome/v0" as const;
 
 /** Namespace-qualified external identity claim that requires host authentication before use. */
 export interface ExternalIdentityReference extends JsonObject {
@@ -106,11 +106,11 @@ export interface OpaqueTrace extends JsonObject {
 }
 
 /** Portable invocation request carrying explicit principal, scopes, context, and authority evidence references. */
-export interface PerspectiveInvocation extends JsonObject {
+export interface OuroborosInvocation extends JsonObject {
   /** Wire discriminator for this version of the envelope; it does not authenticate the sender. */
-  readonly protocol: typeof PERSPECTIVE_INVOCATION_PROTOCOL;
+  readonly protocol: typeof OUROBOROS_INVOCATION_PROTOCOL;
   /** Exact version and digest of the portable contract definition to which this message refers. */
-  readonly perspective: PerspectiveReference;
+  readonly ouroboros: OuroborosReference;
   /** Caller-selected correlation value preserved in outcomes; it is not an idempotency or authority token. */
   readonly correlationId: string;
   /** Explicit host-selected principal reference; message construction does not authenticate it. */
@@ -130,11 +130,11 @@ export interface PerspectiveInvocation extends JsonObject {
 }
 
 /** Successful portable result bound to the same contract, capability, and correlation identifier. */
-export interface PerspectiveSuccessOutcome extends JsonObject {
+export interface OuroborosSuccessOutcome extends JsonObject {
   /** Wire discriminator for this version of the envelope; it does not authenticate the sender. */
-  readonly protocol: typeof PERSPECTIVE_OUTCOME_PROTOCOL;
+  readonly protocol: typeof OUROBOROS_OUTCOME_PROTOCOL;
   /** Exact version and digest of the portable contract definition to which this message refers. */
-  readonly perspective: PerspectiveReference;
+  readonly ouroboros: OuroborosReference;
   /** Caller-selected correlation value preserved in outcomes; it is not an idempotency or authority token. */
   readonly correlationId: string;
   /** Exact capability reference selected from the portable definition. */
@@ -148,7 +148,7 @@ export interface PerspectiveSuccessOutcome extends JsonObject {
 }
 
 /** Portable error shape with diagnostic details and retry guidance, not a thrown provider exception. */
-export interface PerspectiveFailure extends JsonObject {
+export interface OuroborosFailure extends JsonObject {
   /** Stable diagnostic category used for programmatic handling instead of parsing display text. */
   readonly code: string;
   /** Human-readable diagnostic explaining the violated expectation; do not use it as an authority signal. */
@@ -160,11 +160,11 @@ export interface PerspectiveFailure extends JsonObject {
 }
 
 /** Portable failure outcome preserving correlation and optional diagnostic traces. */
-export interface PerspectiveFailureOutcome extends JsonObject {
+export interface OuroborosFailureOutcome extends JsonObject {
   /** Wire discriminator for this version of the envelope; it does not authenticate the sender. */
-  readonly protocol: typeof PERSPECTIVE_OUTCOME_PROTOCOL;
+  readonly protocol: typeof OUROBOROS_OUTCOME_PROTOCOL;
   /** Exact version and digest of the portable contract definition to which this message refers. */
-  readonly perspective: PerspectiveReference;
+  readonly ouroboros: OuroborosReference;
   /** Caller-selected correlation value preserved in outcomes; it is not an idempotency or authority token. */
   readonly correlationId: string;
   /** Exact capability reference selected from the portable definition. */
@@ -172,18 +172,18 @@ export interface PerspectiveFailureOutcome extends JsonObject {
   /** Literal failure discriminator selecting the portable error shape. */
   readonly status: "failure";
   /** Structured portable failure with retry guidance and explicit diagnostic data. */
-  readonly error: PerspectiveFailure;
+  readonly error: OuroborosFailure;
   /** Opaque provider diagnostic references; these are not proof of execution or authority. */
   readonly traces: readonly OpaqueTrace[];
 }
 
 /** Discriminated success or failure envelope for a portable capability invocation. */
-export type PerspectiveOutcome = PerspectiveSuccessOutcome | PerspectiveFailureOutcome;
+export type OuroborosOutcome = OuroborosSuccessOutcome | OuroborosFailureOutcome;
 
 /** Inputs to checked portable invocation construction; unknown input must first be plain JSON. */
-export interface CreatePerspectiveInvocationRequest {
+export interface CreateOuroborosInvocationRequest {
   /** Exact version and digest of the portable contract definition to which this message refers. */
-  readonly perspective: PerspectiveReference;
+  readonly ouroboros: OuroborosReference;
   /** Caller-selected correlation value preserved in outcomes; it is not an idempotency or authority token. */
   readonly correlationId: string;
   /** Explicit host-selected principal reference; message construction does not authenticate it. */
@@ -203,9 +203,9 @@ export interface CreatePerspectiveInvocationRequest {
 }
 
 /** Inputs to checked success construction; unknown output must first be plain JSON. */
-export interface CreatePerspectiveSuccessOutcomeRequest {
+export interface CreateOuroborosSuccessOutcomeRequest {
   /** Exact version and digest of the portable contract definition to which this message refers. */
-  readonly perspective: PerspectiveReference;
+  readonly ouroboros: OuroborosReference;
   /** Caller-selected correlation value preserved in outcomes; it is not an idempotency or authority token. */
   readonly correlationId: string;
   /** Exact capability reference selected from the portable definition. */
@@ -217,15 +217,15 @@ export interface CreatePerspectiveSuccessOutcomeRequest {
 }
 
 /** Inputs to checked failure construction with explicit portable error data. */
-export interface CreatePerspectiveFailureOutcomeRequest {
+export interface CreateOuroborosFailureOutcomeRequest {
   /** Exact version and digest of the portable contract definition to which this message refers. */
-  readonly perspective: PerspectiveReference;
+  readonly ouroboros: OuroborosReference;
   /** Caller-selected correlation value preserved in outcomes; it is not an idempotency or authority token. */
   readonly correlationId: string;
   /** Exact capability reference selected from the portable definition. */
   readonly capability: CapabilityReference;
   /** Portable error data validated and frozen during outcome construction. */
-  readonly error: PerspectiveFailure;
+  readonly error: OuroborosFailure;
   /** Opaque provider diagnostic references; these are not proof of execution or authority. */
   readonly traces?: readonly OpaqueTrace[];
 }
@@ -288,22 +288,6 @@ function assertJsonSafeValue(
 function assertText(value: string, label: string): void {
   if (value.length === 0) {
     throw new TypeError(`${label} must not be empty`);
-  }
-}
-
-/** Validate the protocol version, identifier, and digest syntax of a portable contract reference. */
-function assertPerspectiveReference(reference: PerspectiveReference): void {
-  if (reference.specification !== PERSPECTIVE_PROTOCOL) {
-    throw new TypeError("Perspective reference uses an unsupported specification");
-  }
-  if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?$/u.test(reference.version)) {
-    throw new TypeError("Perspective reference version must be a semantic version");
-  }
-  if (!/^[a-f0-9]{64}$/u.test(reference.digest)) {
-    throw new TypeError("Perspective reference digest must be a SHA-256 digest");
-  }
-  if (reference.id !== `perspective_${reference.digest.slice(0, 24)}`) {
-    throw new TypeError("Perspective reference id must match its digest");
   }
 }
 
@@ -375,12 +359,12 @@ function assertTrace(trace: OpaqueTrace): void {
 
 /** Validate common portable contract, correlation, and capability fields before message construction. */
 function assertEnvelope(
-  perspective: PerspectiveReference,
+  ouroboros: OuroborosReference,
   correlationId: string,
   capability: CapabilityReference,
   traces: readonly OpaqueTrace[],
 ): void {
-  assertPerspectiveReference(perspective);
+  assertOuroborosReference(ouroboros);
   assertText(correlationId, "Correlation id");
   assertCapability(capability);
   for (const trace of traces) {
@@ -389,12 +373,12 @@ function assertEnvelope(
 }
 
 /** Validate plain JSON and reference shapes, then return a detached frozen invocation; this performs no dispatch. */
-export function createPerspectiveInvocation(
-  request: CreatePerspectiveInvocationRequest,
-): PerspectiveInvocation {
+export function createOuroborosInvocation(
+  request: CreateOuroborosInvocationRequest,
+): OuroborosInvocation {
   const contexts = request.contexts ?? [];
   const authorityEvidence = request.authorityEvidence ?? [];
-  assertPerspectiveReference(request.perspective);
+  assertOuroborosReference(request.ouroboros);
   assertText(request.correlationId, "Correlation id");
   assertPrincipal(request.principal);
   for (const scope of request.scopes) {
@@ -411,8 +395,8 @@ export function createPerspectiveInvocation(
   assertJsonSafe(request.input, "Invocation input");
 
   return deepFreezeJsonObject({
-    protocol: PERSPECTIVE_INVOCATION_PROTOCOL,
-    perspective: request.perspective,
+    protocol: OUROBOROS_INVOCATION_PROTOCOL,
+    ouroboros: request.ouroboros,
     correlationId: request.correlationId,
     principal: request.principal,
     scopes: request.scopes,
@@ -425,16 +409,16 @@ export function createPerspectiveInvocation(
 }
 
 /** Validate and freeze explicit successful output and traces without claiming external execution proof. */
-export function createPerspectiveSuccessOutcome(
-  request: CreatePerspectiveSuccessOutcomeRequest,
-): PerspectiveSuccessOutcome {
+export function createOuroborosSuccessOutcome(
+  request: CreateOuroborosSuccessOutcomeRequest,
+): OuroborosSuccessOutcome {
   const traces = request.traces ?? [];
-  assertEnvelope(request.perspective, request.correlationId, request.capability, traces);
+  assertEnvelope(request.ouroboros, request.correlationId, request.capability, traces);
   assertJsonSafe(request.output, "Outcome output");
 
   return deepFreezeJsonObject({
-    protocol: PERSPECTIVE_OUTCOME_PROTOCOL,
-    perspective: request.perspective,
+    protocol: OUROBOROS_OUTCOME_PROTOCOL,
+    ouroboros: request.ouroboros,
     correlationId: request.correlationId,
     capability: request.capability,
     status: "success",
@@ -444,18 +428,18 @@ export function createPerspectiveSuccessOutcome(
 }
 
 /** Validate and freeze structured portable failure data and diagnostic traces. */
-export function createPerspectiveFailureOutcome(
-  request: CreatePerspectiveFailureOutcomeRequest,
-): PerspectiveFailureOutcome {
+export function createOuroborosFailureOutcome(
+  request: CreateOuroborosFailureOutcomeRequest,
+): OuroborosFailureOutcome {
   const traces = request.traces ?? [];
-  assertEnvelope(request.perspective, request.correlationId, request.capability, traces);
+  assertEnvelope(request.ouroboros, request.correlationId, request.capability, traces);
   assertText(request.error.code, "Failure code");
   assertText(request.error.message, "Failure message");
   assertJsonSafe(request.error.details, "Failure details");
 
   return deepFreezeJsonObject({
-    protocol: PERSPECTIVE_OUTCOME_PROTOCOL,
-    perspective: request.perspective,
+    protocol: OUROBOROS_OUTCOME_PROTOCOL,
+    ouroboros: request.ouroboros,
     correlationId: request.correlationId,
     capability: request.capability,
     status: "failure",

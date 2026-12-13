@@ -5,18 +5,17 @@ import {
 } from "../contracts/projections.js";
 import { deepFreezeJsonObject, type JsonObject, sha256, stableStringify } from "../core/json.js";
 import {
-  type PerspectiveDefinition,
-  type PerspectiveReference,
-  referencePerspective,
-  verifyPerspectiveIntegrity,
-} from "../perspective/definition.js";
+  type OuroborosDefinition,
+  type OuroborosReference,
+  referenceOuroboros,
+} from "../ouroboros/definition.js";
 
 /** Experimental deterministic projection bundle derived from one validated portable contract. */
 export interface LookingGlassCompilation extends JsonObject {
   /** Wire discriminator for this version of the envelope; it does not authenticate the sender. */
   readonly protocol: "looking-glass.compilation/v0";
   /** Exact portable contract reference from which every bundled projection was derived. */
-  readonly sourcePerspective: PerspectiveReference;
+  readonly sourceOuroboros: OuroborosReference;
   /** Deterministic provider-neutral discovery projection of the verified source contract. */
   readonly contractCatalog: JsonObject;
   /** Native proposal-only MCP discovery definitions wrapped for documentation. */
@@ -28,17 +27,14 @@ export interface LookingGlassCompilation extends JsonObject {
 }
 
 /** Verify a portable definition and seal its deterministic catalog, MCP, and OpenAPI projections into one digest-bound bundle. */
-export function compileLookingGlass(perspective: PerspectiveDefinition): LookingGlassCompilation {
-  if (!verifyPerspectiveIntegrity(perspective)) {
-    throw new TypeError("Looking Glass refused a non-conforming or tampered Perspective");
-  }
-  const sourcePerspective = referencePerspective(perspective);
-  const contractCatalog = projectContractCatalog(perspective);
-  const mcpTools = projectMcpTools(perspective);
-  const openApi = projectOpenApi(perspective);
+export function compileLookingGlass(ouroboros: OuroborosDefinition): LookingGlassCompilation {
+  const sourceOuroboros = referenceOuroboros(ouroboros);
+  const contractCatalog = projectContractCatalog(ouroboros);
+  const mcpTools = projectMcpTools(ouroboros);
+  const openApi = projectOpenApi(ouroboros);
   const body = {
     protocol: "looking-glass.compilation/v0" as const,
-    sourcePerspective,
+    sourceOuroboros,
     contractCatalog,
     mcpTools,
     openApi,

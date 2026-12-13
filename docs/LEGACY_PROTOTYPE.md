@@ -1,19 +1,17 @@
 # The earlier Tubular prototype
 
-Historical prototype documentation follows. Tubular now reuses this kernel through its generated typed capability path; see [GOVERNED_RUNTIME.md](GOVERNED_RUNTIME.md). The protocol experiments below remain distinct from a finalized MCCP specification, and the proposal-only stdio demo still cannot execute effects.
+This page describes the earlier prototype using the current API names. Tubular TypeScript reuses its kernel through the [governed typed capability path](GOVERNED_RUNTIME.md). For the private prototype names, see the [migration guide](MIGRATING_0_0_0.md). The proposal-only stdio demo still cannot execute effects.
 
 **Shared context. Bounded agency. Ready for the tubes.**
 
-The earlier prototype combines an in-memory runtime with a portable semantic contract. This contract is the current implementation associated with the emerging Perspective concept. A projection compiler validates the contract and derives documentation and adapter projections. That compiler is one part of the direction called Through the Looking Glass, not a complete portal.
-
-The prototype's Perspective definition describes capabilities, resources, context, authority, effects, execution semantics, and lifecycles without choosing a model provider or transport. It is a concrete contract model, not a complete representation of someone's personal perspective. See [Perspective contract](PERSPECTIVE_CONTRACT.md) for its experimental vocabulary and limits.
+The prototype combines an in-memory runtime with an experimental [Ouroboros contract](OUROBOROS_CONTRACT.md). The contract describes capabilities, resources, context, authority, effects, execution semantics, and lifecycles independently of the model provider or transport. A projection compiler validates the contract and derives documentation and adapter projections.
 
 ## The first working slice
 
 The initial vertical slice proves both a portable semantic description and one bounded runtime path:
 
 1. Author executable validation and explicit portable semantics in the `ContractRegistry`.
-2. Compile that registry into a deterministic, content-addressed `PerspectiveDefinition`.
+2. Compile that registry into a deterministic, content-addressed `OuroborosDefinition`.
 3. Validate the manifest's identifiers, references, schemas, authority, effects, and lifecycle semantics.
 4. Feed the manifest to the projection compiler to produce a contract catalog, proposal-only MCP descriptors, and documentation-only OpenAPI.
 5. Select context sources explicitly and package bounded snapshots into a portable handoff envelope.
@@ -32,12 +30,12 @@ npm run check
 npm run demo
 ```
 
-Generated artifacts appear in `docs/generated/`:
+The check command verifies these checked-in artifacts in `docs/generated/`. Use `npm run docs` to regenerate them.
 
-- `perspective-manifest.json`: the canonical portable semantic manifest.
+- `ouroboros-manifest.json`: the canonical portable semantic manifest.
 - `contracts.json`: Looking Glass's capability catalog projection.
 - `mcp-tools.json`: proposal-only MCP descriptor projection for the Totally Tubular profile.
-- `openapi.json`: documentation-only OpenAPI-shaped projection with no network endpoint claim.
+- `openapi.json`: OpenAPI 3.1 documentation for hypothetical HTTP operations.
 
 To start the deliberately non-effecting MCP demonstration server:
 
@@ -45,23 +43,23 @@ To start the deliberately non-effecting MCP demonstration server:
 npm run mcp
 ```
 
-The MCP entrypoint has a short-lived, hardcoded demo binding. It has no approval authority, executor, persistence, credentials, or ability to complete an effect. Proposal-only MCP is one optional Totally Tubular adapter and profile, not a requirement of Perspective. See [MCP gateway](MCP_GATEWAY.md) before adapting it.
+The MCP entrypoint has a short-lived, hardcoded demo binding. It has no approval authority, executor, persistence, credentials, or ability to complete an effect. Proposal-only MCP is one optional Totally Tubular adapter and profile, not a requirement of Ouroboros. See [MCP gateway](MCP_GATEWAY.md) before adapting it.
 
 ## Architecture
 
 ```text
 ContractRegistry
-    -> PerspectiveDefinition
+    -> OuroborosDefinition
     -> projection compiler
-        -> perspective-manifest.json
+        -> ouroboros-manifest.json
         -> contracts.json
         -> mcp-tools.json
         -> openapi.json
 
-PerspectiveDefinition
+OuroborosDefinition
     +-> Totally Tubular reference runtime and authority profile
     +-> AAPI-compatible application contracts
-    +-> MCP, WebMCP, HTTP, CLI, Discord, and UI adapters
+    +-> proposal-only MCP adapter
 ```
 
 The current executable runtime path remains:
@@ -71,7 +69,7 @@ Context Manifest -> Action Proposal -> Policy -> Optional Exact Approval
     -> Effect Adapter -> Execution Receipt -> Audit Chain
 ```
 
-See [Architecture](ARCHITECTURE.md), [Perspective contract](PERSPECTIVE_CONTRACT.md), [Trust model](TRUST_MODEL.md), and [MCP gateway](MCP_GATEWAY.md) for the boundaries behind those flows.
+See [Architecture](ARCHITECTURE.md), [Ouroboros contract](OUROBOROS_CONTRACT.md), [Trust model](TRUST_MODEL.md), and [MCP gateway](MCP_GATEWAY.md) for the boundaries behind those flows.
 
 ## Implementation status
 
@@ -80,31 +78,30 @@ Implemented and tested now:
 - Immutable, bounded context manifests and portable handoff envelopes
 - Exact-manifest capability leases with expiry, revocation, effect ceilings, resource scopes, and use budgets
 - Canonical runtime contracts with closed input and output validation
-- A serializable `PerspectiveDefinition` with deterministic normalization, content identity, reference validation, and conformance checks
+- A serializable `OuroborosDefinition` with deterministic normalization, content identity, reference validation, and conformance checks
 - Orthogonal state, external-interaction, reversibility, and disclosure semantics
-- Perspective invocation and outcome envelopes plus an explicit AAPI v0 compatibility adapter
+- Ouroboros invocation and outcome envelopes plus an explicit AAPI v0 compatibility adapter
 - Exact-digest human approval and policy re-evaluation before dispatch
 - Idempotent adapter dispatch, execution receipts, and an in-memory hash-chained audit log
 - Proposal-only MCP over stdio with a trusted launcher binding, redacted status, call limits, pending limits, and a 1 MiB transport ceiling
-- A projection compiler producing deterministic manifest, contract, MCP, and OpenAPI-shaped artifacts
+- A projection compiler producing deterministic manifest, contract, MCP, and OpenAPI 3.1 artifacts
 
 Deliberately not claimed yet:
 
 - Durable or distributed persistence
 - External identity authentication, secret management, or encrypted context storage
 - A production effect adapter or provider integration
-- A stable cross-language Perspective specification, untrusted-document parser, compatibility analyzer, or projection-fidelity diagnostics
+- A stable cross-language Ouroboros specification, untrusted-document parser, compatibility analyzer, or projection-fidelity diagnostics
 - Production MCP, WebMCP, HTTP, CLI, Discord, or UI bindings generated from the manifest
 - An optional operator or approval interface
 - Deployment, telemetry, or an HTTP API
 
 ## Concepts and current implementation
 
-- **Perspective** is the chosen direction for the portable capability contract and a broader idea about individual viewpoints. The prototype implements a contract model; it does not implement that broader idea in full.
-- **Through the Looking Glass** is the portal in the architecture's direction. The existing projection compiler is one piece of that direction, not a complete portal.
-- **Ouroboros** is the planned context plane. The prototype supports host-selected context through in-memory manifests.
-- **Tubular** is the TypeScript library and includes this experimental runtime profile.
+- **Tubular TypeScript** (`@juxnow/tubular`) is the TypeScript library in **A Tubular Series**. It includes the experimental Totally Tubular runtime profile.
+- **Ouroboros** is the planned context arena for one person and their authorized agents. The prototype implements portable capability requirements and host-selected in-memory context manifests.
+- **Through the Looking Glass** is the planned portal. The existing projection compiler implements one part of it.
 - **AAPI** (Agentic Application Programming Interface) and **MCCP** (Model Context & Convergence Protocol) are technologies. The experiments here do not establish a finished MCCP standard.
-- **Serenity** is a separate future service for curated personal context planes and plugins.
+- **Serenity** is MJ's planned personal agent.
 
-No license has been selected yet.
+The software in this standalone repository is covered by the [MIT License](../LICENSE).

@@ -1,13 +1,14 @@
 import type { ContractRegistry } from "../contracts/registry.js";
-import { definePerspective, type PerspectiveDefinition } from "../perspective/definition.js";
+import { tubularVersion } from "../generated/version.js";
+import { defineOuroboros, type OuroborosDefinition } from "../ouroboros/definition.js";
 
 /** Derive the experimental portable application definition from canonical registered kernel contracts. */
-export function perspectiveFromRegistry(registry: ContractRegistry): PerspectiveDefinition {
-  return definePerspective({
+export function ouroborosFromRegistry(registry: ContractRegistry): OuroborosDefinition {
+  return defineOuroboros({
     name: "totally-tubular.reference-runtime",
-    version: "0.2.0",
+    version: tubularVersion,
     title: "Totally Tubular reference runtime",
-    description: "A provider-neutral, bounded-agency runtime described by a Perspective manifest.",
+    description: "A provider-neutral, bounded-agency runtime described by an Ouroboros manifest.",
     scopeKinds: ["private", "project", "external-resource"],
     resourceKinds: [
       {

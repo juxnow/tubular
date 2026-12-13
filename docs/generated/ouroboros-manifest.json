@@ -241,8 +241,8 @@
       "selection": "explicit"
     }
   ],
-  "description": "A provider-neutral, bounded-agency runtime described by a Perspective manifest.",
-  "digest": "9b81954b074ea53e233f4fc3d4ceab93d706ff6e16f9ed7be14ac729dbdf81a2",
+  "description": "A provider-neutral, bounded-agency runtime described by an Ouroboros manifest.",
+  "digest": "4fd43d4bff43803c3fa7a7e23dd50dc1fd2c86e93b50f4ea4508d4699e65767a",
   "effectKinds": [
     {
       "description": "Delete or irreversibly replace state.",
@@ -281,7 +281,7 @@
     }
   ],
   "extensions": {},
-  "id": "perspective_9b81954b074ea53e233f4fc3",
+  "id": "ouroboros_4fd43d4bff43803c3fa7a7e2",
   "lifecycles": [
     {
       "description": "A proposal is evaluated, optionally approved, dispatched, and reconciled to evidence.",
@@ -383,7 +383,7 @@
     "private",
     "project"
   ],
-  "specification": "perspective/v0",
+  "specification": "ouroboros/v0",
   "title": "Totally Tubular reference runtime",
-  "version": "0.2.0"
+  "version": "0.0.0"
 }

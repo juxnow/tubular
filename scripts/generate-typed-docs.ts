@@ -1,4 +1,5 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tubularVersion } from "../src/generated/version.js";
 import { projectTypedMcpTools } from "../src/typed-mcp/index.js";
 import { projectCapabilityManifest, projectTypedOpenApi } from "../src/typed-projections/index.js";
 import { snapshotSchema, type ToolDescriptor } from "../src/typed-tools/index.js";
@@ -26,7 +27,7 @@ const artifacts = [
   ["typed-capabilities.json", projectCapabilityManifest(catalog, { name: "hello" })],
   [
     "typed-openapi.json",
-    projectTypedOpenApi(catalog, { title: "Tubular typed capabilities", version: "0.1.0" }),
+    projectTypedOpenApi(catalog, { title: "Tubular typed capabilities", version: tubularVersion }),
   ],
   ["typed-mcp-tools.json", { documentationOnly: true, tools: projectTypedMcpTools(catalog) }],
 ] as const;

@@ -1,11 +1,12 @@
 import { fromJsonSchema, McpServer } from "@modelcontextprotocol/server";
 import type { JsonObject, JsonValue } from "../core/json.js";
 import { isJsonObject, stableStringify } from "../core/json.js";
+import { tubularVersion } from "../generated/version.js";
 import type { ToolCatalog } from "../typed-projections/index.js";
 import type { ToolRuntime } from "../typed-tools/index.js";
 
 /** Native MCP discovery fields, projected without introducing transport authority. */
-export interface TypedMcpToolDefinition extends JsonObject {
+export interface TypedMcpToolDefinition {
   /** Runtime registry name accepted by tools/call. */
   readonly name: string;
   /** Optional source summary for client display. */
@@ -37,7 +38,7 @@ export interface TypedMcpOptions<Context> {
   readonly context: Context;
   /** MCP server display name; defaults to tubular and grants no authority. */
   readonly name?: string;
-  /** MCP server display version; defaults to 0.1.0. */
+  /** MCP server display version. Defaults to the installed Tubular version. */
   readonly version?: string;
 }
 
@@ -70,7 +71,7 @@ function objectSchema(schema: JsonValue, toolName: string, direction: string): J
 export function createTypedMcpServer<Context>(options: TypedMcpOptions<Context>): McpServer {
   const server = new McpServer({
     name: options.name ?? "tubular",
-    version: options.version ?? "0.1.0",
+    version: options.version ?? tubularVersion,
   });
 
   for (const tool of projectTypedMcpTools(options.runtime)) {

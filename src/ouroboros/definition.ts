@@ -9,7 +9,7 @@ import {
 } from "../core/json.js";
 
 /** Experimental portable definition version discriminator; it is not a finalized MCCP specification. */
-export const PERSPECTIVE_PROTOCOL = "perspective/v0" as const;
+export const OUROBOROS_PROTOCOL = "ouroboros/v0" as const;
 
 /** Declared effect on local state; this discovery classification does not enforce read-only behavior. */
 export type StateInteraction = "none" | "read" | "create" | "update" | "delete";
@@ -29,7 +29,7 @@ export type Reversibility =
 export type Retryability = "never" | "safe" | "conditional" | "unknown";
 
 /** Compact content-addressed reference to one portable contract definition and version. */
-export interface PerspectiveReference extends JsonObject {
+export interface OuroborosReference extends JsonObject {
   /** Content-derived identifier of the referenced sealed portable definition. */
   readonly id: string;
   /** Full lowercase SHA-256 digest of the referenced canonical portable definition body. */
@@ -37,7 +37,7 @@ export interface PerspectiveReference extends JsonObject {
   /** Explicit contract or component version; callers should not infer compatibility from matching names alone. */
   readonly version: string;
   /** Exact experimental portable-definition version required to interpret the contract. */
-  readonly specification: typeof PERSPECTIVE_PROTOCOL;
+  readonly specification: typeof OUROBOROS_PROTOCOL;
 }
 
 /** Named resource category and schema for its identity, with declared parent-kind relationships. */
@@ -267,9 +267,9 @@ export interface CapabilityDefinition extends JsonObject {
 }
 
 /** Canonical portable application contract before its content-derived identifier and digest are added. */
-export interface PerspectiveBody extends JsonObject {
+export interface OuroborosBody extends JsonObject {
   /** Exact experimental portable-definition version required to interpret the contract. */
-  readonly specification: typeof PERSPECTIVE_PROTOCOL;
+  readonly specification: typeof OUROBOROS_PROTOCOL;
   /** Stable application contract name used alongside its explicit version. */
   readonly name: string;
   /** Explicit contract or component version; callers should not infer compatibility from matching names alone. */
@@ -299,7 +299,7 @@ export interface PerspectiveBody extends JsonObject {
 }
 
 /** Sealed portable contract with a canonical SHA-256 digest; integrity is not sender authentication. */
-export interface PerspectiveDefinition extends PerspectiveBody {
+export interface OuroborosDefinition extends OuroborosBody {
   /** Content-derived identifier computed from this record's canonical digest; it is not a bearer credential. */
   readonly id: string;
   /** Lowercase SHA-256 hex over the canonical record body, excluding the derived id and digest; this proves integrity, not authenticity. */
@@ -307,7 +307,7 @@ export interface PerspectiveDefinition extends PerspectiveBody {
 }
 
 /** Authoring input normalized into a canonical portable definition; omitted optional collections become empty. */
-export interface PerspectiveSource {
+export interface OuroborosSource {
   /** Author-selected stable application contract name, validated before content addressing. */
   readonly name: string;
   /** Explicit contract or component version; callers should not infer compatibility from matching names alone. */
@@ -337,7 +337,7 @@ export interface PerspectiveSource {
 }
 
 /** Location and category of a portable definition's structural or semantic inconsistency. */
-export interface PerspectiveConformanceIssue extends JsonObject {
+export interface OuroborosConformanceIssue extends JsonObject {
   /** Slash-delimited location of the invalid contract or value; this is not a filesystem path. */
   readonly path: string;
   /** Stable diagnostic category used for programmatic handling instead of parsing display text. */
@@ -347,11 +347,11 @@ export interface PerspectiveConformanceIssue extends JsonObject {
 }
 
 /** Conformance result collecting issues without turning a malformed definition into an executable contract. */
-export interface PerspectiveConformanceReport extends JsonObject {
+export interface OuroborosConformanceReport extends JsonObject {
   /** True only when no structural or semantic conformance issues were found. */
   readonly conforms: boolean;
   /** All detected conformance problems; an empty list accompanies a conforming definition. */
-  readonly issues: readonly PerspectiveConformanceIssue[];
+  readonly issues: readonly OuroborosConformanceIssue[];
 }
 
 const semanticVersionPattern = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?$/;
@@ -400,7 +400,7 @@ function assertIdentifier(value: string, label: string): void {
 
 /** Reject empty or malformed explicit contract versions before canonicalization. */
 function assertVersion(value: string, label: string): void {
-  if (!semanticVersionPattern.test(value)) {
+  if (typeof value !== "string" || !semanticVersionPattern.test(value)) {
     throw new TypeError(`${label} must be a semantic version`);
   }
 }
@@ -444,8 +444,8 @@ function assertAuthorityJson(requirement: AuthorityRequirement): void {
 }
 
 /** Validate JSON fragments throughout a portable authoring input before normalization. */
-function assertSourceJson(source: PerspectiveSource): void {
-  assertJsonFragment(source.extensions ?? {}, "Perspective extensions");
+function assertSourceJson(source: OuroborosSource): void {
+  assertJsonFragment(source.extensions ?? {}, "Ouroboros extensions");
   for (const resource of source.resourceKinds ?? []) {
     assertJsonFragment(resource.identitySchema, `Identity schema ${resource.id}`);
   }
@@ -463,7 +463,7 @@ function assertSourceJson(source: PerspectiveSource): void {
 function collectSchemaIssues(
   value: JsonValue,
   path: string,
-  issues: PerspectiveConformanceIssue[],
+  issues: OuroborosConformanceIssue[],
 ): void {
   if (Array.isArray(value)) {
     value.forEach((child, index) => collectSchemaIssues(child, `${path}/${index}`, issues));
@@ -488,7 +488,7 @@ function collectSchemaIssues(
 function collectCanonicalKeyIssues(
   value: JsonValue,
   path: string,
-  issues: PerspectiveConformanceIssue[],
+  issues: OuroborosConformanceIssue[],
 ): void {
   if (Array.isArray(value)) {
     value.forEach((child, index) => collectCanonicalKeyIssues(child, `${path}/${index}`, issues));
@@ -615,7 +615,7 @@ function normalizeLifecycle(lifecycle: LifecycleDefinition): LifecycleDefinition
 }
 
 /** Normalize optional collections to empty values and sort portable declarations before hashing. */
-function buildBody(source: PerspectiveSource): PerspectiveBody {
+function buildBody(source: OuroborosSource): OuroborosBody {
   const resourceKinds = (source.resourceKinds ?? [])
     .map((definition) => ({
       ...definition,
@@ -647,7 +647,7 @@ function buildBody(source: PerspectiveSource): PerspectiveBody {
     .sort(compareById);
 
   return {
-    specification: PERSPECTIVE_PROTOCOL,
+    specification: OUROBOROS_PROTOCOL,
     name: source.name,
     version: source.version,
     title: source.title,
@@ -665,7 +665,7 @@ function buildBody(source: PerspectiveSource): PerspectiveBody {
 }
 
 /** Reject unresolved resource, context, authority, effect, and lifecycle references and inconsistent bounds. */
-function assertReferences(body: PerspectiveBody): void {
+function assertReferences(body: OuroborosBody): void {
   const resourceKinds = new Set(body.resourceKinds.map((item) => item.id));
   const contextKinds = new Set(body.contextKinds.map((item) => item.id));
   const authoritySchemes = new Set(body.authoritySchemes.map((item) => item.id));
@@ -744,8 +744,8 @@ function assertReferences(body: PerspectiveBody): void {
 }
 
 /** Collect conformance issues without executing capabilities or trusting descriptive authority claims. */
-export function inspectPerspectiveBody(body: PerspectiveBody): PerspectiveConformanceReport {
-  const issues: PerspectiveConformanceIssue[] = [];
+export function inspectOuroborosBody(body: OuroborosBody): OuroborosConformanceReport {
+  const issues: OuroborosConformanceIssue[] = [];
   collectCanonicalKeyIssues(body, "", issues);
   for (const resource of body.resourceKinds) {
     collectSchemaIssues(
@@ -780,14 +780,14 @@ export function inspectPerspectiveBody(body: PerspectiveBody): PerspectiveConfor
 }
 
 /** Validate, normalize, hash, and freeze one portable definition; reject inconsistent schemas or references. */
-export function definePerspective(source: PerspectiveSource): PerspectiveDefinition {
+export function defineOuroboros(source: OuroborosSource): OuroborosDefinition {
   assertSourceJson(source);
-  assertIdentifier(source.name, "Perspective name");
-  assertVersion(source.version, "Perspective version");
-  assertText(source.title, "Perspective title");
-  assertText(source.description, "Perspective description");
+  assertIdentifier(source.name, "Ouroboros name");
+  assertVersion(source.version, "Ouroboros version");
+  assertText(source.title, "Ouroboros title");
+  assertText(source.description, "Ouroboros description");
   if (source.capabilities.length === 0) {
-    throw new TypeError("A Perspective must declare at least one capability");
+    throw new TypeError("An Ouroboros must declare at least one capability");
   }
 
   const body = buildBody(source);
@@ -828,12 +828,12 @@ export function definePerspective(source: PerspectiveSource): PerspectiveDefinit
     }
   }
   assertReferences(body);
-  const report = inspectPerspectiveBody(body);
+  const report = inspectOuroborosBody(body);
   if (!report.conforms) {
     const first = report.issues[0];
     throw new TypeError(
       first === undefined
-        ? "Perspective does not conform"
+        ? "Ouroboros does not conform"
         : `${first.code} at ${first.path}: ${first.message}`,
     );
   }
@@ -841,13 +841,13 @@ export function definePerspective(source: PerspectiveSource): PerspectiveDefinit
   const digest = sha256(stableStringify(body));
   return deepFreezeJsonObject({
     ...body,
-    id: `perspective_${digest.slice(0, 24)}`,
+    id: ouroborosId(digest),
     digest,
   });
 }
 
 /** Extract canonical definition fields without the derived identifier and digest. */
-export function perspectiveBody(definition: PerspectiveDefinition): PerspectiveBody {
+export function ouroborosBody(definition: OuroborosDefinition): OuroborosBody {
   return {
     specification: definition.specification,
     name: definition.name,
@@ -867,12 +867,12 @@ export function perspectiveBody(definition: PerspectiveDefinition): PerspectiveB
 }
 
 /** Verify conformance and recompute the canonical digest; a valid digest is not a signature. */
-export function verifyPerspectiveIntegrity(definition: PerspectiveDefinition): boolean {
+export function verifyOuroborosIntegrity(definition: OuroborosDefinition): boolean {
   try {
-    if (definition.specification !== PERSPECTIVE_PROTOCOL) {
+    if (definition.specification !== OUROBOROS_PROTOCOL) {
       return false;
     }
-    const rebuilt = definePerspective({
+    const rebuilt = defineOuroboros({
       name: definition.name,
       version: definition.version,
       title: definition.title,
@@ -893,8 +893,43 @@ export function verifyPerspectiveIntegrity(definition: PerspectiveDefinition): b
   }
 }
 
+/** Derive the short lookup key. Integrity comparisons still require the full digest. */
+function ouroborosId(digest: string): string {
+  return `ouroboros_${digest.slice(0, 24)}`;
+}
+
+/**
+ * Check the four fields of a compact wire reference before translation.
+ * Hosts must separately compare the digest with a verified, trusted definition.
+ */
+export function assertOuroborosReference(value: unknown): asserts value is OuroborosReference {
+  if (!isJsonObject(value) || value["specification"] !== OUROBOROS_PROTOCOL) {
+    throw new TypeError("Ouroboros reference uses an unsupported specification");
+  }
+  const fields = ["specification", "version", "digest", "id"];
+  if (
+    Object.keys(value).length !== fields.length ||
+    !fields.every((key) => Object.hasOwn(value, key))
+  ) {
+    throw new TypeError("Expected a compact Ouroboros reference");
+  }
+  const version = value["version"];
+  if (typeof version !== "string") throw new TypeError("Expected a version string");
+  assertVersion(version, "Ouroboros reference version");
+  const digest = value["digest"];
+  if (typeof digest !== "string" || !/^[a-f0-9]{64}$/u.test(digest)) {
+    throw new TypeError("Ouroboros reference digest must be a SHA-256 digest");
+  }
+  if (value["id"] !== ouroborosId(digest)) {
+    throw new TypeError("Ouroboros reference id must match its digest");
+  }
+}
+
 /** Verify a sealed definition and return its compact identifier, version, and digest reference. */
-export function referencePerspective(definition: PerspectiveDefinition): PerspectiveReference {
+export function referenceOuroboros(definition: OuroborosDefinition): OuroborosReference {
+  if (!verifyOuroborosIntegrity(definition)) {
+    throw new TypeError("Cannot reference a non-conforming or tampered Ouroboros definition");
+  }
   return deepFreezeJsonObject({
     id: definition.id,
     digest: definition.digest,

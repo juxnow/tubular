@@ -4,8 +4,10 @@ import {
   buildContextManifest,
   CONTEXT_LIMITS,
   type ContextSource,
+  contextManifestToJson,
   verifyContextManifestIntegrity,
 } from "../src/context/manifest.js";
+import { sha256, stableStringify } from "../src/core/json.js";
 import { TestClock } from "./support.js";
 
 const clock = new TestClock("2026-09-13T16:00:00.000Z");
@@ -73,6 +75,52 @@ describe("context manifests", () => {
     expect(buildContextManifest(sources, request, clock)).toEqual(
       buildContextManifest(sources, request, clock),
     );
+  });
+
+  it("binds attribution, media type and provenance to each snapshot at a fixed instant", () => {
+    const source = sources[0];
+    if (!source) throw new Error("Expected a public source");
+    const request = {
+      purpose: "check snapshot identity",
+      principalId: "agent.test",
+      selectedSourceIds: [source.id],
+      classificationCeiling: "public" as const,
+    };
+    const original = buildContextManifest([source], request, clock);
+    const first = original.items[0];
+    if (!first) throw new Error("Expected one snapshot");
+    expect(original.protocol).toBe("totally-tubular.context/v2");
+    const alternatives: ContextSource[] = [
+      { ...source, label: "Revised attribution" },
+      { ...source, mediaType: "text/markdown" },
+      { ...source, provenance: { ...source.provenance, kind: "manual" } },
+      { ...source, provenance: { ...source.provenance, locator: "https://example.test/other" } },
+      { ...source, provenance: { ...source.provenance, observedAt: clock.now().toISOString() } },
+    ];
+    const ids = new Set([first.id]);
+    for (const alternative of alternatives) {
+      const current = buildContextManifest([alternative], request, clock);
+      const snapshot = current.items[0];
+      if (!snapshot) throw new Error("Expected the changed snapshot");
+      expect(snapshot.sha256).toBe(first.sha256);
+      expect(snapshot.capturedAt).toBe(first.capturedAt);
+      expect(verifyContextManifestIntegrity(current)).toBe(true);
+      expect(current.digest).not.toBe(original.digest);
+      ids.add(snapshot.id);
+
+      // Recompute the entire outer seal to isolate the stale inner identity check.
+      const swapped = { ...current, items: [{ ...snapshot, id: first.id }] };
+      const { id, digest, ...body } = contextManifestToJson(swapped);
+      const resealed = sha256(stableStringify(body));
+      expect(
+        verifyContextManifestIntegrity({
+          ...swapped,
+          id: `context_${resealed.slice(0, 24)}`,
+          digest: resealed,
+        }),
+      ).toBe(false);
+    }
+    expect(ids.size).toBe(alternatives.length + 1);
   });
 
   it("requires explicit source selection", () => {

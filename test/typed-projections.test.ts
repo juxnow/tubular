@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import packageMetadata from "../package.json" with { type: "json" };
 import { isJsonObject } from "../src/core/json.js";
 import { projectCapabilityManifest, projectTypedOpenApi } from "../src/typed-projections/index.js";
 import type { ToolDescriptor } from "../src/typed-tools/index.js";
@@ -34,6 +35,13 @@ const descriptors: readonly ToolDescriptor[] = Object.freeze([
 const catalog = { list: () => descriptors };
 
 describe("typed contract projections", () => {
+  it("keeps the library display version separate from the typed manifest format", () => {
+    expect(projectCapabilityManifest(catalog)).toMatchObject({
+      formatVersion: "0.1.0",
+      version: packageMetadata.version,
+    });
+  });
+
   it("creates a provider-neutral manifest without altering or sharing runtime schemas", () => {
     const manifest = projectCapabilityManifest(catalog, { name: "demo", version: "2" });
     expect(manifest).toMatchObject({ formatVersion: "0.1.0", name: "demo", version: "2" });

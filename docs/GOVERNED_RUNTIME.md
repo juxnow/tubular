@@ -1,12 +1,12 @@
 # Governed typed capabilities
 
-Tubular's generated binding, schema validation, contract catalog, MCP adapter, and governed execution now form a tested in-process path. The bridge reuses `TotallyTubularKernel`; it does not implement a second policy or approval engine. The protocol strings inside kernel records remain experimental legacy identifiers. They do not identify a completed MCCP specification.
+Tubular TypeScript's generated binding, schema validation, contract catalog, MCP adapter, and governed execution form a tested in-process path. The bridge reuses `TotallyTubularKernel` for policy and approval. Its record formats remain experimental. MCCP is still unfinished.
 
 ## Authoring and build contract
 
 The TypeScript compiler derives input and awaited output schemas and discovery metadata from the same exported function that the generated binding imports. The host uses the generated factory to select effect classification, approval requirements, and a typed resource resolver. Function prose supplies the description unless the host deliberately overrides it. A public name can differ from the exported function name. The factory captures the handler and schemas before host configuration, and rejects a separate schema map in the read-only runtime. See [source contracts](SOURCE_CONTRACTS.md) for supported annotations and enforced constraints.
 
-The source fingerprint covers local program sources except the generated binding destination, emitted schemas, and the TypeScript compiler version. It includes imported local models and implementation-only edits. It excludes external dependency source files and default libraries. Generated output has relative paths and no timestamps. Lock dependencies and run the compiler's drift check during every relevant build. Hashes provide self-consistency, not signatures or runtime code attestation. The lower-level binding helper is trusted infrastructure, not proof that arbitrary manually supplied schemas match a function.
+The source fingerprint covers local program sources, emitted schemas, and the TypeScript compiler version. It includes imported local models and implementation-only edits. It excludes the generated binding destination, external dependencies, and default libraries. Generated output has relative paths and no timestamps. Lock dependencies and run the compiler's drift check during every relevant build. Hashes provide self-consistency. They do not sign or attest to runtime code. The lower-level binding helper trusts its caller to match schemas to a function.
 
 Use a source generation project and an application build project when generated consumers would otherwise create a circular build dependency. The governed example demonstrates this split. Generate with the built CLI, then typecheck the generated module with the application. In CI, use the same arguments plus the check flag:
 
@@ -22,7 +22,7 @@ The compiler preserves JSON-representable shapes. Structural object intersection
 
 The trusted host owns the runtime control surface, authority objects, clock, capability definitions, and effect adapters. `openSession` requires registered issuer and registrar object identities. A copied object or matching textual ID does not acquire their authority. The session itself is frozen and registered by object identity; copied or fabricated session objects are rejected.
 
-The host selects a manifest and issues a lease with the same principal and exact manifest digest. Registration seals both. Only the selected, sealed manifest reaches the handler through `GovernedToolContext`, together with the proposal, operation ID, and abort signal. The handler does not receive the broader source catalog. Neither context content nor provenance labels confer authority. Provenance is a host claim; it is not independently authenticated by Tubular.
+The host builds a [context manifest](TRUST_MODEL.md#context-caveats) and issues a lease with the same principal and exact manifest digest. Registration seals both. Only the selected, sealed manifest reaches the handler through `GovernedToolContext`, together with the proposal, operation ID, and abort signal. The handler does not receive the broader source catalog. Neither context content nor provenance labels confer authority. Tubular relies on provenance claims supplied by the host.
 
 Authentication remains the host's responsibility. An authority object is an in-process capability, not a login session or identity provider. Use one session per trusted principal/lease/context selection. Keep sessions and the raw kernel inaccessible to model-generated code. This is a library boundary, not an isolation mechanism for arbitrary untrusted JavaScript running in the same process.
 

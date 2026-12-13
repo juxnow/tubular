@@ -4,47 +4,45 @@ import {
   type AapiV0Invocation,
   type AapiV0Result,
   type AapiV0SourceReference,
-  aapiV0ContextItemToPerspective,
-  aapiV0InvocationToPerspective,
-  aapiV0PrincipalToPerspective,
-  aapiV0ResultToPerspective,
-  aapiV0ScopeToPerspective,
-  aapiV0SourceToPerspective,
-  perspectiveContextItemToAapiV0,
-  perspectiveInvocationToAapiV0,
-  perspectiveOutcomeToAapiV0,
-  perspectivePrincipalToAapiV0,
-  perspectiveScopeToAapiV0,
-  perspectiveSourceToAapiV0,
-} from "../src/perspective/aapi-v0.js";
+  aapiV0ContextItemToOuroboros,
+  aapiV0InvocationToOuroboros,
+  aapiV0PrincipalToOuroboros,
+  aapiV0ResultToOuroboros,
+  aapiV0ScopeToOuroboros,
+  aapiV0SourceToOuroboros,
+  ouroborosContextItemToAapiV0,
+  ouroborosInvocationToAapiV0,
+  ouroborosOutcomeToAapiV0,
+  ouroborosPrincipalToAapiV0,
+  ouroborosScopeToAapiV0,
+  ouroborosSourceToAapiV0,
+} from "../src/ouroboros/aapi-v0.js";
 import { compatibilityScenario, scenarioSeeds } from "./fixtures/scenarios.js";
 
 describe.each(scenarioSeeds)("AAPI v0 clean-room compatibility (seed %i)", (seed) => {
-  const { perspective, principal, scope, source, contextItem } = compatibilityScenario(seed);
-  it("rejects a Perspective reference whose id does not bind its digest", () => {
+  const { ouroboros, principal, scope, source, contextItem } = compatibilityScenario(seed);
+  it("rejects an Ouroboros reference whose id does not bind its digest", () => {
     expect(() =>
-      aapiV0InvocationToPerspective(
+      aapiV0InvocationToOuroboros(
         {
-          correlationId: "correlation-invalid-perspective",
+          correlationId: "correlation-invalid-ouroboros",
           principal,
           scope,
           capability: "activity.summarize",
           input: {},
           source,
         },
-        { ...perspective, id: "perspective_0123456789abcdef01234567" },
+        { ...ouroboros, id: "ouroboros_0123456789abcdef01234567" },
         "1.0.0",
       ),
     ).toThrow("must match its digest");
   });
 
   it("round-trips every implemented supporting shape", () => {
-    expect(perspectivePrincipalToAapiV0(aapiV0PrincipalToPerspective(principal))).toEqual(
-      principal,
-    );
-    expect(perspectiveScopeToAapiV0(aapiV0ScopeToPerspective(scope))).toEqual(scope);
-    expect(perspectiveSourceToAapiV0(aapiV0SourceToPerspective(source))).toEqual(source);
-    expect(perspectiveContextItemToAapiV0(aapiV0ContextItemToPerspective(contextItem))).toEqual(
+    expect(ouroborosPrincipalToAapiV0(aapiV0PrincipalToOuroboros(principal))).toEqual(principal);
+    expect(ouroborosScopeToAapiV0(aapiV0ScopeToOuroboros(scope))).toEqual(scope);
+    expect(ouroborosSourceToAapiV0(aapiV0SourceToOuroboros(source))).toEqual(source);
+    expect(ouroborosContextItemToAapiV0(aapiV0ContextItemToOuroboros(contextItem))).toEqual(
       contextItem,
     );
   });
@@ -56,7 +54,7 @@ describe.each(scenarioSeeds)("AAPI v0 clean-room compatibility (seed %i)", (seed
       resourceId: "direct-message-channel",
     };
 
-    const roundTrip = perspectiveSourceToAapiV0(aapiV0SourceToPerspective(parentless));
+    const roundTrip = ouroborosSourceToAapiV0(aapiV0SourceToOuroboros(parentless));
     expect(roundTrip).toEqual(parentless);
     expect("parentResourceId" in roundTrip).toBe(false);
   });
@@ -82,14 +80,19 @@ describe.each(scenarioSeeds)("AAPI v0 clean-room compatibility (seed %i)", (seed
       source,
     };
 
-    const encoded = aapiV0InvocationToPerspective(invocation, perspective, "1.0.0");
-    expect(encoded.protocol).toBe("perspective.invocation/v0");
-    expect(encoded.perspective).toEqual(perspective);
+    const encoded = aapiV0InvocationToOuroboros(invocation, ouroboros, "1.0.0");
+    expect(encoded.protocol).toBe("ouroboros.invocation/v0");
+    expect(encoded.ouroboros).toEqual(ouroboros);
     expect(encoded.capability).toEqual({
       id: "activity.summarize",
       version: "1.0.0",
     });
-    expect(perspectiveInvocationToAapiV0(encoded)).toEqual(invocation);
+    expect(ouroborosInvocationToAapiV0(encoded)).toEqual(invocation);
+    expect(encoded).not.toHaveProperty("perspective");
+    const stale = { ...ouroboros, id: `perspective_${ouroboros.digest.slice(0, 24)}` };
+    expect(() => ouroborosInvocationToAapiV0({ ...encoded, ouroboros: stale })).toThrow(
+      "must match its digest",
+    );
   });
 
   it("represents providerRequestId only as an opaque trace", () => {
@@ -105,9 +108,9 @@ describe.each(scenarioSeeds)("AAPI v0 clean-room compatibility (seed %i)", (seed
       providerRequestId: "req_test",
     };
 
-    const encoded = aapiV0ResultToPerspective(result, perspective, "1.0.0");
-    expect(encoded.protocol).toBe("perspective.outcome/v0");
-    expect(encoded.perspective).toEqual(perspective);
+    const encoded = aapiV0ResultToOuroboros(result, ouroboros, "1.0.0");
+    expect(encoded.protocol).toBe("ouroboros.outcome/v0");
+    expect(encoded.ouroboros).toEqual(ouroboros);
     expect("providerRequestId" in encoded).toBe(false);
     expect(encoded.traces).toEqual([
       {
@@ -116,7 +119,12 @@ describe.each(scenarioSeeds)("AAPI v0 clean-room compatibility (seed %i)", (seed
         id: "req_test",
       },
     ]);
-    expect(perspectiveOutcomeToAapiV0(encoded)).toEqual(result);
+    expect(ouroborosOutcomeToAapiV0(encoded)).toEqual(result);
+    expect(encoded).not.toHaveProperty("perspective");
+    const stale = { ...ouroboros, id: `perspective_${ouroboros.digest.slice(0, 24)}` };
+    expect(() => ouroborosOutcomeToAapiV0({ ...encoded, ouroboros: stale })).toThrow(
+      "must match its digest",
+    );
   });
 
   it("round-trips a result that has no provider request trace", () => {
@@ -126,9 +134,7 @@ describe.each(scenarioSeeds)("AAPI v0 clean-room compatibility (seed %i)", (seed
       output: ["awake"],
     };
 
-    const roundTrip = perspectiveOutcomeToAapiV0(
-      aapiV0ResultToPerspective(result, perspective, "1.0.0"),
-    );
+    const roundTrip = ouroborosOutcomeToAapiV0(aapiV0ResultToOuroboros(result, ouroboros, "1.0.0"));
     expect(roundTrip).toEqual(result);
     expect("providerRequestId" in roundTrip).toBe(false);
   });
@@ -143,7 +149,7 @@ describe.each(scenarioSeeds)("AAPI v0 clean-room compatibility (seed %i)", (seed
       source,
     };
 
-    expect(() => aapiV0InvocationToPerspective(invocation, perspective, "1.0.0")).toThrow(
+    expect(() => aapiV0InvocationToOuroboros(invocation, ouroboros, "1.0.0")).toThrow(
       /Invocation input must be JSON-safe/u,
     );
   });
@@ -165,10 +171,10 @@ describe.each(scenarioSeeds)("AAPI v0 clean-room compatibility (seed %i)", (seed
       output: circular,
     };
 
-    expect(() => aapiV0ResultToPerspective(invalidResult, perspective, "1.0.0")).toThrow(
+    expect(() => aapiV0ResultToOuroboros(invalidResult, ouroboros, "1.0.0")).toThrow(
       /finite numbers/u,
     );
-    expect(() => aapiV0ResultToPerspective(circularResult, perspective, "1.0.0")).toThrow(
+    expect(() => aapiV0ResultToOuroboros(circularResult, ouroboros, "1.0.0")).toThrow(
       /circular reference/u,
     );
   });

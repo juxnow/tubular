@@ -86,10 +86,13 @@ export interface ContextOmission {
   readonly reason: ContextOmissionReason;
 }
 
+/** Version 2 binds the full captured metadata, including provenance, to each snapshot ID. */
+const contextProtocol = "totally-tubular.context/v2" as const;
+
 /** Immutable, content-addressed selection for one principal and purpose; authority must bind its exact digest. */
 export interface ContextManifest {
   /** Wire discriminator for this version of the envelope; it does not authenticate the sender. */
-  readonly protocol: "totally-tubular.context/v1";
+  readonly protocol: typeof contextProtocol;
   /** Content-derived identifier computed from this record's canonical digest; it is not a bearer credential. */
   readonly id: string;
   /** Host-defined reason for selecting this context; it does not expand disclosure permissions. */
@@ -163,10 +166,9 @@ function provenanceToJson(provenance: Provenance): JsonObject {
   };
 }
 
-/** Render the captured context and its provenance, size, and digest as plain JSON for serialization and hashing. */
-export function contextSnapshotToJson(snapshot: ContextSnapshot): JsonObject {
+/** Project exactly the fields covered by the snapshot ID and the enclosing manifest digest. */
+function snapshotBody(snapshot: Omit<ContextSnapshot, "id">): JsonObject {
   return {
-    id: snapshot.id,
     sourceId: snapshot.sourceId,
     label: snapshot.label,
     mediaType: snapshot.mediaType,
@@ -180,6 +182,11 @@ export function contextSnapshotToJson(snapshot: ContextSnapshot): JsonObject {
   };
 }
 
+/** Render a snapshot with its derived ID and the same canonical fields used to verify it. */
+export function contextSnapshotToJson(snapshot: ContextSnapshot): JsonObject {
+  return { id: snapshot.id, ...snapshotBody(snapshot) };
+}
+
 /** Render the source exclusion reference and reason without excluded content as plain JSON for serialization and hashing. */
 function omissionToJson(omission: ContextOmission): JsonObject {
   return { sourceId: omission.sourceId, reason: omission.reason };
@@ -188,7 +195,7 @@ function omissionToJson(omission: ContextOmission): JsonObject {
 /** Render principal, purpose, timestamp, selected snapshots, and omissions for canonical hashing. */
 function manifestDigestBody(fields: ManifestDigestFields): JsonObject {
   return {
-    protocol: "totally-tubular.context/v1",
+    protocol: contextProtocol,
     purpose: fields.purpose,
     principalId: fields.principalId,
     createdAt: fields.createdAt,
@@ -216,28 +223,19 @@ export function contextManifestToJson(manifest: ContextManifest): JsonObject {
 /** Capture one source with UTF-8 length and content hash at the supplied clock instant. */
 function snapshotSource(source: ContextSource, capturedAt: string): ContextSnapshot {
   const bytes = new TextEncoder().encode(source.content);
-  const digest = sha256(bytes);
-  const identity: JsonObject = {
-    sourceId: source.id,
-    contentDigest: digest,
-    capturedAt,
-    classification: source.classification,
-    disclosure: source.disclosure,
-  };
-
-  return Object.freeze({
-    id: contentAddress("snapshot", identity),
+  const snapshot = {
     sourceId: source.id,
     label: source.label,
     mediaType: source.mediaType,
     content: source.content,
     byteLength: bytes.byteLength,
-    sha256: digest,
+    sha256: sha256(bytes),
     capturedAt,
     classification: source.classification,
     disclosure: source.disclosure,
     provenance: Object.freeze({ ...source.provenance }),
-  });
+  };
+  return Object.freeze({ id: contentAddress("snapshot", snapshotBody(snapshot)), ...snapshot });
 }
 
 /** Select only requested sources under classification and size limits; record omissions and seal the result. */
@@ -327,7 +325,7 @@ export function buildContextManifest(
   const digest = sha256(stableStringify(digestBody));
 
   return Object.freeze({
-    protocol: "totally-tubular.context/v1",
+    protocol: contextProtocol,
     id: `context_${digest.slice(0, 24)}`,
     purpose: request.purpose,
     principalId: request.principalId,
@@ -342,7 +340,7 @@ export function buildContextManifest(
 /** Check manifest bounds, per-snapshot hashes, and the canonical envelope digest; no source fetching occurs. */
 export function verifyContextManifestIntegrity(manifest: ContextManifest): boolean {
   try {
-    if (manifest.protocol !== "totally-tubular.context/v1") {
+    if (manifest.protocol !== contextProtocol) {
       return false;
     }
     if (
@@ -393,14 +391,7 @@ export function verifyContextManifestIntegrity(manifest: ContextManifest): boole
       ) {
         return false;
       }
-      const identity: JsonObject = {
-        sourceId: item.sourceId,
-        contentDigest,
-        capturedAt: item.capturedAt,
-        classification: item.classification,
-        disclosure: item.disclosure,
-      };
-      if (item.id !== contentAddress("snapshot", identity)) {
+      if (item.id !== contentAddress("snapshot", snapshotBody(item))) {
         return false;
       }
     }

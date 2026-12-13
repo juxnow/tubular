@@ -1,5 +1,16 @@
+import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  accessSync,
+  constants,
+  globSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -26,6 +37,9 @@ try {
         "pack",
         "--json",
         "--ignore-scripts",
+        // npm publish --dry-run propagates its flag to lifecycle scripts.
+        // Only this isolated, local pack needs to produce a real archive.
+        "--dry-run=false",
         "--pack-destination",
         directory,
         "--cache",
@@ -52,6 +66,42 @@ try {
     "-C",
     installed,
   ]);
+  // Assert the actual contents, including declarations and both kinds of source map.
+  // A stale build must not leak a removed module or leave an advertised export incomplete.
+  const manifest: unknown = JSON.parse(readFileSync(path.join(installed, "package.json"), "utf8"));
+  assert(manifest !== null && typeof manifest === "object");
+  assert(!("private" in manifest && manifest.private === true), "npm publication is blocked");
+  assert("name" in manifest && manifest.name === "@juxnow/tubular");
+  assert("version" in manifest && typeof manifest.version === "string");
+  assert("license" in manifest && manifest.license === "MIT", "Expected the MIT license");
+  assert("publishConfig" in manifest);
+  assert.deepEqual(manifest.publishConfig, {
+    access: "public",
+    registry: "https://registry.npmjs.org/",
+  });
+  assert.equal(
+    readFileSync(path.join(installed, "LICENSE"), "utf8"),
+    readFileSync(path.join(root, "LICENSE"), "utf8"),
+  );
+  const expected = ["package.json", "README.md", "LICENSE"];
+  for (const file of globSync("src/**/*.ts", { cwd: root })) {
+    const source = file.split(path.sep).join("/");
+    expected.push(source);
+    if (source.endsWith(".d.ts")) continue;
+    const module = source.slice("src/".length, -3);
+    for (const extension of [".js", ".d.ts", ".js.map", ".d.ts.map"]) {
+      expected.push(`dist/${module}${extension}`);
+    }
+  }
+  const files = run("tar", ["-tzf", path.join(directory, entry.filename)])
+    .trimEnd()
+    .split(/\r?\n/)
+    .map((file) => file.replace(/^package\//, ""));
+  assert.deepEqual(files.sort(), expected.sort(), "Unexpected package contents");
+  assert.match(
+    readFileSync(path.join(installed, "dist/cli.js"), "utf8"),
+    /^#!\/usr\/bin\/env node/,
+  );
   // Exercise the packed artifact using the lockfile-installed dependencies.
   // This is deliberately offline and is not a clean dependency-resolution test.
   linkPackage("typescript");
@@ -66,7 +116,7 @@ try {
         target: "ES2023",
         module: "NodeNext",
         moduleResolution: "NodeNext",
-        skipLibCheck: true,
+        skipLibCheck: false,
         outDir: "build",
         types: ["node"],
       },
@@ -82,6 +132,7 @@ export function echo(input: { value: string }, context: { prefix: string }): { v
 `,
   );
   const cli = path.join(installed, "dist/cli.js");
+  if (process.platform !== "win32") accessSync(cli, constants.X_OK);
   const generate = [
     cli,
     "generate",
@@ -97,10 +148,20 @@ export function echo(input: { value: string }, context: { prefix: string }): { v
   run(process.execPath, generate);
   run(process.execPath, [...generate, "--check"]);
   const source = `import assert from "node:assert/strict";
-import { createToolRuntime } from "@juxnow/tubular";
+import * as tubular from "@juxnow/tubular";
+import { assertOuroborosReference, compileLookingGlass, createDefaultOuroboros, createToolRuntime, type OuroborosDefinition } from "@juxnow/tubular";
 import { compileToolBindings, compileToolSchemas } from "@juxnow/tubular/compiler";
 import { createTypedMcpServer } from "@juxnow/tubular/mcp";
 import { echo } from "./bindings.js";
+const definition: OuroborosDefinition = createDefaultOuroboros();
+assert.equal(definition.version, ${JSON.stringify(manifest.version)});
+assert.equal(definition.specification, "ouroboros/v0");
+const { sourceOuroboros, openApi } = compileLookingGlass(definition);
+assertOuroborosReference(sourceOuroboros);
+assert.equal(sourceOuroboros.digest, definition.digest);
+assert.deepEqual(openApi["x-ouroboros-source"], sourceOuroboros);
+assert.equal(openApi["x-network-endpoint"], false);
+assert.equal(Object.keys(tubular).some((key) => /perspective/i.test(key)), false);
 const runtime = createToolRuntime({ definitions: [echo({ description: "Echo", effect: "read" })], authorize: () => "ALLOW" });
 assert.deepEqual(await runtime.invoke("echo", { value: "hello" }, { prefix: "host: " }), { status: "success", output: { value: "host: hello" } });
 assert.equal((await runtime.invoke("echo", { value: 42 }, { prefix: "" })).status, "invalid_input");
@@ -158,7 +219,7 @@ try {
   )
     throw new Error("Binding drift check failed");
   process.stdout.write(
-    "Packed consumer verified: exports, CLI generation, TypeScript binding, runtime validation, handler protection, drift detection, cwd changes.\n",
+    "Packed consumer verified: exports, Ouroboros projections, CLI generation, TypeScript binding, runtime validation, handler protection, drift detection, cwd changes.\n",
   );
 } finally {
   rmSync(directory, { recursive: true, force: true });

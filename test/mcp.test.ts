@@ -1,7 +1,8 @@
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { afterEach, describe, expect, it } from "vitest";
-import { createDefaultPerspective } from "../src/catalog.js";
+import packageMetadata from "../package.json" with { type: "json" };
+import { createDefaultOuroboros } from "../src/catalog.js";
 import { projectMcpTools } from "../src/contracts/projections.js";
 import { isJsonObject } from "../src/core/json.js";
 
@@ -32,8 +33,9 @@ describe("proposal-only MCP server", () => {
     clients.push(client);
     await client.connect(transport);
 
+    expect(client.getServerVersion()?.version).toBe(packageMetadata.version);
     const listed = await client.listTools();
-    const projectedTools = projectMcpTools(createDefaultPerspective())["tools"];
+    const projectedTools = projectMcpTools(createDefaultOuroboros())["tools"];
     if (!Array.isArray(projectedTools)) {
       throw new Error("Expected projected MCP tools");
     }

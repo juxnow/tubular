@@ -1,11 +1,11 @@
-import { createDefaultPerspective } from "../../src/catalog.js";
+import { createDefaultOuroboros } from "../../src/catalog.js";
 import type {
   AapiV0ContextItem,
   AapiV0Principal,
   AapiV0Scope,
   AapiV0SourceReference,
-} from "../../src/perspective/aapi-v0.js";
-import { referencePerspective } from "../../src/perspective/definition.js";
+} from "../../src/ouroboros/aapi-v0.js";
+import { referenceOuroboros } from "../../src/ouroboros/definition.js";
 import type { DocumentedHost, DocumentedQuery } from "./documented-tools.js";
 import type { GreetingInput, HostContext } from "./greeting-tools.js";
 
@@ -120,6 +120,6 @@ export function compatibilityScenario(seed: number) {
     scope,
     source,
     contextItem,
-    perspective: referencePerspective(createDefaultPerspective()),
+    ouroboros: referenceOuroboros(createDefaultOuroboros()),
   };
 }

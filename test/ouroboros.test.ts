@@ -1,21 +1,22 @@
 import { describe, expect, it } from "vitest";
 import packageMetadata from "../package.json" with { type: "json" };
-import { createDefaultRegistry } from "../src/catalog.js";
+import { createDefaultOuroboros } from "../src/catalog.js";
 import { sha256, stableStringify } from "../src/core/json.js";
 import {
   type AuthorityRequirement,
+  assertOuroborosReference,
   type CapabilityDefinition,
-  definePerspective,
-  PERSPECTIVE_PROTOCOL,
-  type PerspectiveDefinition,
-  type PerspectiveSource,
-  perspectiveBody,
-  verifyPerspectiveIntegrity,
-} from "../src/perspective/definition.js";
-import { perspectiveFromRegistry } from "../src/profiles/totally-tubular.js";
+  defineOuroboros,
+  OUROBOROS_PROTOCOL,
+  type OuroborosDefinition,
+  type OuroborosSource,
+  ouroborosBody,
+  referenceOuroboros,
+  verifyOuroborosIntegrity,
+} from "../src/ouroboros/definition.js";
 
 /** Recover authoring fields from a sealed fixture for targeted conformance mutations. */
-function sourceFromDefinition(definition: PerspectiveDefinition): PerspectiveSource {
+function sourceFromDefinition(definition: OuroborosDefinition): OuroborosSource {
   return {
     name: definition.name,
     version: definition.version,
@@ -35,9 +36,9 @@ function sourceFromDefinition(definition: PerspectiveDefinition): PerspectiveSou
 
 /** Replace one fixture capability while preserving the surrounding portable definition. */
 function updateCapability(
-  source: PerspectiveSource,
+  source: OuroborosSource,
   update: (capability: CapabilityDefinition) => CapabilityDefinition,
-): PerspectiveSource {
+): OuroborosSource {
   return {
     ...source,
     capabilities: source.capabilities.map((capability) =>
@@ -87,20 +88,14 @@ function reverseCapability(capability: CapabilityDefinition): CapabilityDefiniti
   };
 }
 
-/** Verify a sealed definition and return its compact identifier, version, and digest reference. */
-function referencePerspective(): PerspectiveDefinition {
-  return perspectiveFromRegistry(createDefaultRegistry());
-}
-
-describe("Perspective Protocol v0 conformance", () => {
+describe("Ouroboros Protocol v0 conformance", () => {
   it("describes the current AAPI capability without transport concerns", () => {
-    const perspective = referencePerspective();
-    expect(perspective.specification).toBe(PERSPECTIVE_PROTOCOL);
-    expect(perspective.specification).toBe("perspective/v0");
-    expect(perspective.version).toBe("0.2.0");
-    expect(packageMetadata.version).toBe("0.2.0");
+    const ouroboros = createDefaultOuroboros();
+    expect(ouroboros.specification).toBe(OUROBOROS_PROTOCOL);
+    expect(ouroboros.specification).toBe("ouroboros/v0");
+    expect(ouroboros.version).toBe(packageMetadata.version);
 
-    const capability = perspective.capabilities.find(
+    const capability = ouroboros.capabilities.find(
       (candidate) => candidate.id === "workspace.note.append",
     );
     if (capability === undefined) {
@@ -163,25 +158,25 @@ describe("Perspective Protocol v0 conformance", () => {
         claims: { exactContextBinding: true },
       },
     ]);
+    expect(ouroboros.contextKinds.find((context) => context.id === "exact-manifest")).toMatchObject(
+      {
+        selection: "explicit",
+        provenance: "required",
+        integrity: "sha-256",
+        binding: "exact-digest",
+        recordsOmissions: true,
+      },
+    );
     expect(
-      perspective.contextKinds.find((context) => context.id === "exact-manifest"),
-    ).toMatchObject({
-      selection: "explicit",
-      provenance: "required",
-      integrity: "sha-256",
-      binding: "exact-digest",
-      recordsOmissions: true,
-    });
-    expect(
-      perspective.authoritySchemes.every((scheme) => scheme.promptGrantsAuthority === false),
+      ouroboros.authoritySchemes.every((scheme) => scheme.promptGrantsAuthority === false),
     ).toBe(true);
     expect(
-      perspective.lifecycles
+      ouroboros.lifecycles
         .find((lifecycle) => lifecycle.id === "proposal-execution")
         ?.states.find((state) => state.id === "outcome-unknown"),
     ).toEqual({ id: "outcome-unknown", terminal: true });
 
-    const serialized = stableStringify(perspective);
+    const serialized = stableStringify(ouroboros);
     for (const projectionKey of [
       "documentationOnly",
       "httpMethod",
@@ -199,10 +194,38 @@ describe("Perspective Protocol v0 conformance", () => {
     }
   });
 
+  it("issues compact references only for verified definitions", () => {
+    const definition = createDefaultOuroboros();
+    const reference = referenceOuroboros(definition);
+    expect(Object.isFrozen(reference)).toBe(true);
+    expect(() => assertOuroborosReference(reference)).not.toThrow();
+    expect(() => referenceOuroboros({ ...definition, version: "1.0.1" })).toThrow("tampered");
+    const stale = { ...definition, id: `perspective_${definition.digest.slice(0, 24)}` };
+    expect(verifyOuroborosIntegrity(stale)).toBe(false);
+    expect(() => referenceOuroboros(stale)).toThrow("tampered");
+  });
+
+  it("rejects retired, incomplete or mixed wire references even with a current digest", () => {
+    const current = referenceOuroboros(createDefaultOuroboros());
+    const { id, digest, version } = current;
+    for (const invalid of [
+      null,
+      { id, digest, version },
+      { ...current, specification: "perspective/v0" },
+      { ...current, id: `perspective_${digest.slice(0, 24)}` },
+      { ...current, version: 0 },
+      { ...current, version: "old" },
+      { ...current, digest: digest.slice(0, 24) },
+      { ...current, sourcePerspective: current },
+    ]) {
+      expect(() => assertOuroborosReference(invalid)).toThrow(TypeError);
+    }
+  });
+
   it("normalizes unordered declarations before calculating identity", () => {
-    const canonical = referencePerspective();
+    const canonical = createDefaultOuroboros();
     const source = sourceFromDefinition(canonical);
-    const reordered = definePerspective({
+    const reordered = defineOuroboros({
       ...source,
       scopeKinds: [...(source.scopeKinds ?? [])].reverse(),
       resourceKinds: [...(source.resourceKinds ?? [])].reverse(),
@@ -227,21 +250,21 @@ describe("Perspective Protocol v0 conformance", () => {
     expect(stableStringify(reordered)).toBe(stableStringify(canonical));
     expect(reordered.id).toBe(canonical.id);
     expect(reordered.digest).toBe(canonical.digest);
-    expect(canonical.digest).toBe(sha256(stableStringify(perspectiveBody(canonical))));
-    expect(canonical.id).toBe(`perspective_${canonical.digest.slice(0, 24)}`);
+    expect(canonical.digest).toBe(sha256(stableStringify(ouroborosBody(canonical))));
+    expect(canonical.id).toBe(`ouroboros_${canonical.digest.slice(0, 24)}`);
   });
 
   it("changes identity when any core semantic declaration changes", () => {
-    const canonical = referencePerspective();
+    const canonical = createDefaultOuroboros();
     const source = sourceFromDefinition(canonical);
     const mutations: readonly {
       /** Human-readable regression case label, independent of contract identifiers. */
       readonly name: string;
       /** Fixture transformation introducing exactly the inconsistency checked by the case. */
-      readonly mutate: (input: PerspectiveSource) => PerspectiveSource;
+      readonly mutate: (input: OuroborosSource) => OuroborosSource;
     }[] = [
       {
-        name: "Perspective version",
+        name: "Ouroboros version",
         mutate: (input) => ({ ...input, version: "0.3.0" }),
       },
       {
@@ -296,26 +319,26 @@ describe("Perspective Protocol v0 conformance", () => {
     ];
 
     for (const mutation of mutations) {
-      const changed = definePerspective(mutation.mutate(source));
+      const changed = defineOuroboros(mutation.mutate(source));
       expect(changed.digest, mutation.name).not.toBe(canonical.digest);
       expect(changed.id, mutation.name).not.toBe(canonical.id);
     }
   });
 
   it("detects post-definition tampering", () => {
-    const perspective = referencePerspective();
-    expect(verifyPerspectiveIntegrity(perspective)).toBe(true);
-    expect(verifyPerspectiveIntegrity({ ...perspective, title: "Tampered title" })).toBe(false);
+    const ouroboros = createDefaultOuroboros();
+    expect(verifyOuroborosIntegrity(ouroboros)).toBe(true);
+    expect(verifyOuroborosIntegrity({ ...ouroboros, title: "Tampered title" })).toBe(false);
     expect(
-      verifyPerspectiveIntegrity({
-        ...perspective,
+      verifyOuroborosIntegrity({
+        ...ouroboros,
         digest: "0".repeat(64),
       }),
     ).toBe(false);
     expect(
-      verifyPerspectiveIntegrity({
-        ...perspective,
-        capabilities: perspective.capabilities.map((capability) => ({
+      verifyOuroborosIntegrity({
+        ...ouroboros,
+        capabilities: ouroboros.capabilities.map((capability) => ({
           ...capability,
           execution: {
             ...capability.execution,
@@ -327,9 +350,9 @@ describe("Perspective Protocol v0 conformance", () => {
   });
 
   it("rejects open object schemas at canonical boundaries and when nested", () => {
-    const perspective = referencePerspective();
-    const source = sourceFromDefinition(perspective);
-    const openSchemas: readonly PerspectiveSource[] = [
+    const ouroboros = createDefaultOuroboros();
+    const source = sourceFromDefinition(ouroboros);
+    const openSchemas: readonly OuroborosSource[] = [
       updateCapability(source, (capability) => ({
         ...capability,
         inputSchema: { type: "object" },
@@ -354,14 +377,14 @@ describe("Perspective Protocol v0 conformance", () => {
     ];
 
     for (const open of openSchemas) {
-      expect(() => definePerspective(open)).toThrow("open_object_schema");
+      expect(() => defineOuroboros(open)).toThrow("open_object_schema");
     }
   });
 
   it("rejects non-finite JSON data before hashing", () => {
-    const source = sourceFromDefinition(referencePerspective());
+    const source = sourceFromDefinition(createDefaultOuroboros());
     expect(() =>
-      definePerspective(
+      defineOuroboros(
         updateCapability(source, (capability) => ({
           ...capability,
           inputSchema: {
@@ -374,9 +397,9 @@ describe("Perspective Protocol v0 conformance", () => {
   });
 
   it("allows domain fields that merely share names with projection concepts", () => {
-    const source = sourceFromDefinition(referencePerspective());
+    const source = sourceFromDefinition(createDefaultOuroboros());
     expect(() =>
-      definePerspective(
+      defineOuroboros(
         updateCapability(source, (capability) => ({
           ...capability,
           inputSchema: {
@@ -394,12 +417,12 @@ describe("Perspective Protocol v0 conformance", () => {
   });
 
   it("rejects unknown semantic references", () => {
-    const source = sourceFromDefinition(referencePerspective());
+    const source = sourceFromDefinition(createDefaultOuroboros());
     const unknownReferences: readonly {
       /** Human-readable regression case label, independent of contract identifiers. */
       readonly name: string;
       /** Portable authoring fixture supplied to the conformance assertion. */
-      readonly source: PerspectiveSource;
+      readonly source: OuroborosSource;
       /** Expected diagnostic text for the deliberately malformed fixture. */
       readonly message: string;
     }[] = [
@@ -481,12 +504,12 @@ describe("Perspective Protocol v0 conformance", () => {
     ];
 
     for (const unknown of unknownReferences) {
-      expect(() => definePerspective(unknown.source), unknown.name).toThrow(unknown.message);
+      expect(() => defineOuroboros(unknown.source), unknown.name).toThrow(unknown.message);
     }
   });
 
   it("rejects duplicate identities and declarations", () => {
-    const source = sourceFromDefinition(referencePerspective());
+    const source = sourceFromDefinition(createDefaultOuroboros());
     const capability = source.capabilities[0];
     const lifecycle = (source.lifecycles ?? [])[0];
     if (capability === undefined || lifecycle === undefined) {
@@ -499,13 +522,13 @@ describe("Perspective Protocol v0 conformance", () => {
     }
 
     expect(() =>
-      definePerspective({
+      defineOuroboros({
         ...source,
         capabilities: [capability, capability],
       }),
     ).toThrow("Duplicate capability");
     expect(() =>
-      definePerspective({
+      defineOuroboros({
         ...source,
         capabilities: [
           {
@@ -516,7 +539,7 @@ describe("Perspective Protocol v0 conformance", () => {
       }),
     ).toThrow("Duplicate error code");
     expect(() =>
-      definePerspective({
+      defineOuroboros({
         ...source,
         lifecycles: [
           {

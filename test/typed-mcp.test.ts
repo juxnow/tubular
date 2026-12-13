@@ -1,5 +1,6 @@
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { beforeAll, describe, expect, it } from "vitest";
+import packageMetadata from "../package.json" with { type: "json" };
 import { createTypedMcpServer } from "../src/typed-mcp/index.js";
 import { createToolRuntime, defineTool } from "../src/typed-tools/index.js";
 import { compileToolSchemas, type ToolSchemas } from "../src/typegen/index.js";
@@ -87,6 +88,7 @@ describe("typed MCP adapter", () => {
     await server.connect(serverTransport);
     await client.connect(clientTransport);
     try {
+      expect(client.getServerVersion()?.version).toBe(packageMetadata.version);
       const listing = await client.listTools();
       expect(listing.tools[0]).toMatchObject({
         inputSchema: schemas["generatedGreet"]?.inputSchema,

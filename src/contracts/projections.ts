@@ -3,10 +3,9 @@ import { deepFreezeJsonObject, type JsonObject, type JsonValue } from "../core/j
 import {
   type AuthorityRequirement,
   type CapabilityDefinition,
-  type PerspectiveDefinition,
-  referencePerspective,
-  verifyPerspectiveIntegrity,
-} from "../perspective/definition.js";
+  type OuroborosDefinition,
+  referenceOuroboros,
+} from "../ouroboros/definition.js";
 
 /** Project a portable capability into discovery metadata without creating an execution surface. */
 function capabilityProjection(capability: CapabilityDefinition): JsonObject {
@@ -46,13 +45,6 @@ function authorityUsesScheme(requirement: AuthorityRequirement, schemeId: string
 /** Describe whether portable authority metadata calls for exact human approval. */
 function approvalSummary(capability: CapabilityDefinition): string {
   return authorityUsesScheme(capability.authority, "exact-human-approval") ? "exact-human" : "none";
-}
-
-/** Reject nonconforming or tampered portable definitions before generating downstream projections. */
-function assertProjectable(perspective: PerspectiveDefinition): void {
-  if (!verifyPerspectiveIntegrity(perspective)) {
-    throw new TypeError("Cannot project a non-conforming or tampered Perspective");
-  }
 }
 
 /** Reject projected name collisions so distinct capabilities cannot silently overwrite one another. */
@@ -98,12 +90,10 @@ export interface McpToolBinding {
 }
 
 /** Derive proposal-only native MCP definitions and a safe status tool from the portable contract. */
-export function createMcpToolBindings(
-  perspective: PerspectiveDefinition,
-): readonly McpToolBinding[] {
-  assertProjectable(perspective);
+export function createMcpToolBindings(ouroboros: OuroborosDefinition): readonly McpToolBinding[] {
+  const sourceOuroboros = referenceOuroboros(ouroboros);
   const names = new Set<string>();
-  const bindings: McpToolBinding[] = perspective.capabilities.map((capability) => {
+  const bindings: McpToolBinding[] = ouroboros.capabilities.map((capability) => {
     const name = `tt.propose.${capability.id}`;
     ensureUnique(names, name, "MCP name");
     const descriptor = deepFreezeJsonObject({
@@ -117,8 +107,8 @@ export function createMcpToolBindings(
         idempotentHint: false,
         openWorldHint: false,
       },
-      "x-perspective-capability": capabilityProjection(capability),
-      "x-perspective-source": referencePerspective(perspective),
+      "x-ouroboros-capability": capabilityProjection(capability),
+      "x-ouroboros-source": sourceOuroboros,
       "x-totally-tubular-canonical-tool": capability.id,
       "x-totally-tubular-version": capability.version,
       "x-totally-tubular-effect": effectSummary(capability),
@@ -164,22 +154,22 @@ export function createMcpToolBindings(
 }
 
 /** Create deterministic discovery metadata from a verified portable definition. */
-export function projectContractCatalog(perspective: PerspectiveDefinition): JsonObject {
-  assertProjectable(perspective);
+export function projectContractCatalog(ouroboros: OuroborosDefinition): JsonObject {
+  const sourceOuroboros = referenceOuroboros(ouroboros);
   return {
     protocol: "looking-glass.contract-catalog/v0",
-    sourcePerspective: referencePerspective(perspective),
-    capabilities: perspective.capabilities.map((capability) => capabilityProjection(capability)),
+    sourceOuroboros,
+    capabilities: ouroboros.capabilities.map((capability) => capabilityProjection(capability)),
   };
 }
 
 /** Wrap the legacy proposal-only MCP definitions for deterministic documentation output. */
-export function projectMcpTools(perspective: PerspectiveDefinition): JsonObject {
-  const bindings = createMcpToolBindings(perspective);
+export function projectMcpTools(ouroboros: OuroborosDefinition): JsonObject {
+  const bindings = createMcpToolBindings(ouroboros);
 
   return {
     protocol: "looking-glass.mcp-tools/v0",
-    sourcePerspective: referencePerspective(perspective),
+    sourceOuroboros: referenceOuroboros(ouroboros),
     documentationOnly: true,
     proposalOnly: true,
     tools: bindings.map((binding) => binding.descriptor),
@@ -187,13 +177,13 @@ export function projectMcpTools(perspective: PerspectiveDefinition): JsonObject 
 }
 
 /** Produce OpenAPI 3.1 documentation for hypothetical HTTP paths; no HTTP adapter or authorization middleware is installed. */
-export function projectOpenApi(perspective: PerspectiveDefinition): JsonObject {
-  assertProjectable(perspective);
+export function projectOpenApi(ouroboros: OuroborosDefinition): JsonObject {
+  const sourceOuroboros = referenceOuroboros(ouroboros);
   const paths: Record<string, JsonValue> = {};
   const pathNames = new Set<string>();
   const operationIds = new Set<string>();
 
-  for (const capability of perspective.capabilities) {
+  for (const capability of ouroboros.capabilities) {
     const path = `/tools/${capability.id.replaceAll(".", "/")}`;
     const operationId = capability.id.replaceAll(".", "_").replaceAll("-", "_");
     ensureUnique(pathNames, path, "OpenAPI path");
@@ -217,8 +207,8 @@ export function projectOpenApi(perspective: PerspectiveDefinition): JsonObject {
             },
           },
         },
-        "x-perspective-capability": capabilityProjection(capability),
-        "x-perspective-source": referencePerspective(perspective),
+        "x-ouroboros-capability": capabilityProjection(capability),
+        "x-ouroboros-source": sourceOuroboros,
         "x-totally-tubular-tool": true,
         "x-totally-tubular-tool-name": capability.id,
         "x-totally-tubular-effect": effectSummary(capability),
@@ -232,14 +222,14 @@ export function projectOpenApi(perspective: PerspectiveDefinition): JsonObject {
   return {
     openapi: "3.1.0",
     info: {
-      title: `${perspective.title} capability documentation`,
-      version: perspective.version,
+      title: `${ouroboros.title} capability documentation`,
+      version: ouroboros.version,
       description:
-        "Documentation-only projection of a Perspective. These paths are not HTTP endpoints.",
+        "Documentation-only projection of an Ouroboros manifest. These paths are not HTTP endpoints.",
     },
     servers: [],
     paths,
-    "x-perspective-source": referencePerspective(perspective),
+    "x-ouroboros-source": sourceOuroboros,
     "x-documentation-projection": true,
     "x-network-endpoint": false,
   };

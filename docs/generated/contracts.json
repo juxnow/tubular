@@ -169,10 +169,10 @@
     }
   ],
   "protocol": "looking-glass.contract-catalog/v0",
-  "sourcePerspective": {
-    "digest": "9b81954b074ea53e233f4fc3d4ceab93d706ff6e16f9ed7be14ac729dbdf81a2",
-    "id": "perspective_9b81954b074ea53e233f4fc3",
-    "specification": "perspective/v0",
-    "version": "0.2.0"
+  "sourceOuroboros": {
+    "digest": "4fd43d4bff43803c3fa7a7e23dd50dc1fd2c86e93b50f4ea4508d4699e65767a",
+    "id": "ouroboros_4fd43d4bff43803c3fa7a7e2",
+    "specification": "ouroboros/v0",
+    "version": "0.0.0"
   }
 }

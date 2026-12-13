@@ -1,7 +1,11 @@
 ## What changed and why?
 
-<!-- Give reviewers the context they need to understand this change. -->
+<!-- Who was affected? Give one concrete example of what happened before and what happens now. -->
 
-## What should reviewers know?
+## How was it verified?
 
-<!-- Mention anything relevant, such as behavior changes, compatibility, tradeoffs, or follow-up work. Remove this section if there is nothing to add. -->
+<!-- List the checks you ran and what you observed. Mention anything you couldn't verify and why. -->
+
+## Where should reviewers focus?
+
+<!-- Point to a decision, tradeoff, or risk. Flag changes to contracts, context access, or approvals. Omit this section if unnecessary. -->

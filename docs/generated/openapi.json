@@ -1,8 +1,8 @@
 {
   "info": {
-    "description": "Documentation-only projection of a Perspective. These paths are not HTTP endpoints.",
+    "description": "Documentation-only projection of an Ouroboros manifest. These paths are not HTTP endpoints.",
     "title": "Totally Tubular reference runtime capability documentation",
-    "version": "0.2.0"
+    "version": "0.0.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -84,7 +84,7 @@
         "summary": "Append a workspace note",
         "x-documentation-projection": true,
         "x-network-endpoint": false,
-        "x-perspective-capability": {
+        "x-ouroboros-capability": {
           "authority": {
             "kind": "all-of",
             "requirements": [
@@ -251,11 +251,11 @@
           "title": "Append a workspace note",
           "version": "1.0.0"
         },
-        "x-perspective-source": {
-          "digest": "9b81954b074ea53e233f4fc3d4ceab93d706ff6e16f9ed7be14ac729dbdf81a2",
-          "id": "perspective_9b81954b074ea53e233f4fc3",
-          "specification": "perspective/v0",
-          "version": "0.2.0"
+        "x-ouroboros-source": {
+          "digest": "4fd43d4bff43803c3fa7a7e23dd50dc1fd2c86e93b50f4ea4508d4699e65767a",
+          "id": "ouroboros_4fd43d4bff43803c3fa7a7e2",
+          "specification": "ouroboros/v0",
+          "version": "0.0.0"
         },
         "x-totally-tubular-approval": "exact-human",
         "x-totally-tubular-effect": "workspace-write",
@@ -267,10 +267,10 @@
   "servers": [],
   "x-documentation-projection": true,
   "x-network-endpoint": false,
-  "x-perspective-source": {
-    "digest": "9b81954b074ea53e233f4fc3d4ceab93d706ff6e16f9ed7be14ac729dbdf81a2",
-    "id": "perspective_9b81954b074ea53e233f4fc3",
-    "specification": "perspective/v0",
-    "version": "0.2.0"
+  "x-ouroboros-source": {
+    "digest": "4fd43d4bff43803c3fa7a7e23dd50dc1fd2c86e93b50f4ea4508d4699e65767a",
+    "id": "ouroboros_4fd43d4bff43803c3fa7a7e2",
+    "specification": "ouroboros/v0",
+    "version": "0.0.0"
   }
 }

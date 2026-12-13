@@ -36,7 +36,7 @@ const DOMAIN_PREFIXES = [
   "src/contracts/",
   "src/core/",
   "src/governed-tools/",
-  "src/perspective/",
+  "src/ouroboros/",
   "src/runtime/",
   "src/type-validation/",
   "src/typed-tools/",

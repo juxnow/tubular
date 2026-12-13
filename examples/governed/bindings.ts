@@ -71,6 +71,6 @@ const binding0 = bindTool(handler0, {
 }, {
   "entry": "tools.ts",
   "exportName": "appendNote",
-  "sourceDigest": "b8e19a18ac5b76e2ae0de3249782d7d6205c75cfd23c77bb9df2c376e3e729e2"
+  "sourceDigest": "948b9f72c1b3f39320ddb7c62a15edb397bcfe32848d4fcccd4a63dd4a0f1029"
 });
 export { binding0 as "appendNote" };

@@ -10,14 +10,14 @@ The canonical generation direction is:
 
 ```text
 ContractRegistry
-  -> PerspectiveDefinition
+  -> OuroborosDefinition
   -> projection compiler
   -> proposal-only MCP descriptors
 ```
 
-The documentation generation script writes the portable manifest to `docs/generated/perspective-manifest.json` and this profile's MCP descriptor projection to `docs/generated/mcp-tools.json`. The compiler is one part of the Through the Looking Glass direction, not a complete portal. Each descriptor references the exact source Perspective. The executable stdio adapter currently registers equivalent wrappers directly from the trusted runtime registry and routes calls through `ProposalOnlyGateway`.
+The documentation generation script writes the portable manifest to `docs/generated/ouroboros-manifest.json` and this profile's MCP descriptor projection to `docs/generated/mcp-tools.json`. The projection's `sourceOuroboros` identifies the exact manifest. Each proposal descriptor carries `x-ouroboros-source` and `x-ouroboros-capability`. The gateway-only status descriptor has no corresponding capability. The stdio adapter takes the native registration fields from the same bindings and routes calls through `ProposalOnlyGateway`.
 
-See [PERSPECTIVE_CONTRACT.md](PERSPECTIVE_CONTRACT.md) for the experimental contract and [ARCHITECTURE.md](ARCHITECTURE.md) for the layer boundaries.
+See [OUROBOROS_CONTRACT.md](OUROBOROS_CONTRACT.md) for the experimental contract and [ARCHITECTURE.md](ARCHITECTURE.md) for the layer boundaries.
 
 ## Exposed tools
 
@@ -29,7 +29,7 @@ tt.propose.<canonical-contract-name>
 
 The current catalog therefore exposes `tt.propose.workspace.note.append`. Its arguments are validated against the same closed JSON Schema and runtime parser used by the kernel. A successful call records a proposal and returns only a redacted status view.
 
-The `tt.propose.*` wrapper name is projection metadata. The canonical capability remains `workspace.note.append`. An MCP caller must not infer that another Perspective implementation uses this prefix, creates proposals, or has human approval in its lifecycle.
+The `tt.propose.*` wrapper name is projection metadata. The canonical capability remains `workspace.note.append`. An MCP caller must not infer that another Ouroboros implementation uses this prefix, creates proposals, or has human approval in its lifecycle.
 
 The server also exposes `tt.proposal.status`, which accepts one proposal ID. Status lookup is scoped to the principal fixed by the launcher, so another principal's proposal is indistinguishable from a missing proposal.
 
@@ -63,7 +63,7 @@ Those exclusions define this adapter's security profile. They do not prohibit a 
 
 ## Guards
 
-- Perspective preserves the closed capability input schema and exact source reference in its generated descriptors.
+- The proposal descriptors preserve the closed capability input schema and exact source reference. Discovery metadata grants no authority.
 - The MCP SDK validates incoming arguments against the projected JSON Schema.
 - The kernel validates the same input again with the canonical runtime parser.
 - The gateway returns only error code and retryability on rejection.
@@ -81,6 +81,6 @@ npm run mcp
 
 This entrypoint is a boundary demonstration, not a production agent service. It creates a generated public context manifest and a one-hour lease for `workspace://demo/**`. It intentionally registers no approval authority and no executor, so it cannot complete an effect. All state is process-local and disappears when the process exits.
 
-A production launcher for this profile must supply authenticated identities, durable state, a reviewed Perspective and executable registry, secret-safe context ingestion, separately held authority objects, idempotent adapters, and a separately trusted approval mechanism when the capability requires one. None of those should be reconstructed from model arguments.
+A production launcher for this profile must supply authenticated identities, durable state, a reviewed Ouroboros manifest and executable registry, secret-safe context ingestion, separately held authority objects, idempotent adapters, and a separately trusted approval mechanism when the capability requires one. None of those should be reconstructed from model arguments.
 
 An operator or approval UI could consume that trusted mechanism as an optional runtime client.

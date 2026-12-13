@@ -1,7 +1,7 @@
 {
   "formatVersion": "0.1.0",
   "name": "hello",
-  "version": "0.1.0",
+  "version": "0.0.0",
   "tools": [
     {
       "name": "findProjects",

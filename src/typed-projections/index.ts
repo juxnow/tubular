@@ -1,5 +1,6 @@
 import type { JsonObject, JsonValue } from "../core/json.js";
 import { runtimeContractSchemas } from "../generated/runtime-contracts.js";
+import { tubularVersion } from "../generated/version.js";
 import type { ToolDescriptor } from "../typed-tools/index.js";
 
 /** The minimum surface needed by a contract projection. */
@@ -8,7 +9,7 @@ export interface ToolCatalog {
   list(): readonly ToolDescriptor[];
 }
 
-/** Optional capability-manifest display identity; defaults are tubular and 0.1.0. */
+/** Optional capability-manifest display identity. Defaults to tubular and the installed package version. */
 export interface ManifestOptions {
   /** Capability-manifest display name; defaults to tubular. */
   readonly name?: string;
@@ -71,7 +72,7 @@ export function projectCapabilityManifest(
   return {
     formatVersion: "0.1.0",
     name: options.name ?? "tubular",
-    version: options.version ?? "0.1.0",
+    version: options.version ?? tubularVersion,
     tools,
   };
 }

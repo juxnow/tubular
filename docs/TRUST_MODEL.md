@@ -51,4 +51,6 @@ In the typed bridge, a registered session is also an object capability. Argument
 
 ## Context caveats
 
+In `totally-tubular.context/v2`, a snapshot's `sha256` covers the UTF-8 content. Its `id` also binds the source ID, label, media type, capture time, classification, disclosure policy, and provenance. The manifest digest covers the selected snapshots, omissions, principal, purpose, classification ceiling, protocol, and creation time. A lease must match that digest. See the [migration guide](MIGRATING_0_0_0.md#rebuild-context-and-authority) before reusing an older integration.
+
 Context manifests and handoff envelopes embed the raw content selected for them. Totally Tubular enforces size, classification-ceiling, and disclosure-policy rules, but it does not currently detect secrets, encrypt content, authenticate provenance, or prevent a trusted caller from misclassifying a source. Source selection and classification must happen on the trusted side of the boundary.
