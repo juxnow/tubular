@@ -102,7 +102,7 @@ Deliberately not claimed yet:
 
 - **Perspective** is the chosen direction for the portable capability contract and a broader idea about individual viewpoints. The prototype implements a contract model; it does not implement that broader idea in full.
 - **Through the Looking Glass** is the portal in the architecture's direction. The existing projection compiler is one piece of that direction, not a complete portal.
-- **sincopar** is the name for the context-plane direction; “con text” is surrounding creative phrasing. The prototype offers selected, in-memory context manifests, not a finished personal context plane.
+- **Ouroboros** is the planned context plane. The prototype supports host-selected context through in-memory manifests.
 - **Tubular** is the TypeScript library and includes this experimental runtime profile.
 - **AAPI** (Agentic Application Programming Interface) and **MCCP** (Model Context & Convergence Protocol) are technologies. The experiments here do not establish a finished MCCP standard.
 - **Serenity** is a separate future service for curated personal context planes and plugins.

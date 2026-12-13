@@ -17,7 +17,7 @@ That is the direction I'm building toward. Your experiences, your preferences, y
 - **Tubular** is the developer library: the tubes and tools for building capabilities from TypeScript declarations.
 - **Perspective** is the direction for expressing what a system can do, what context it needs, what authority it requires, and what an action can affect. Each person's perspective is more than a schema; the existing portable contract represents only part of this idea.
 - **Through the Looking Glass** is the portal. The current prototype can project contracts into different forms; that is one piece of the direction, not a completed portal.
-- **con text, sincopar:** **sincopar** is the context plane, the direction for selecting, organizing, and carrying context across perspectives.
+- **Ouroboros** is the context plane I’m building toward. As you take in a new perspective, you choose what context to carry forward and what to shed.
 - **Serenity** is the envisioned model-agnostic service for delivering a personal context experience. It remains future work.
 
 **AAPI** means Agentic Application Programming Interface. **MCCP** means Model Context & Convergence Protocol. Both are technologies in this work; MCCP is not yet a finalized specification.

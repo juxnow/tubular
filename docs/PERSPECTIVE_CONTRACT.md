@@ -23,7 +23,7 @@ The experimental Perspective manifest is serializable data. It contains no handl
 
 **Through the Looking Glass** is the portal in the architectural direction. The current compiler's projection work is one part of that direction; the complete portal is not yet implemented. AAPI (Agentic Application Programming Interface) and MCCP (Model Context & Convergence Protocol) are technologies; these experiments do not establish a finalized MCCP specification.
 
-**sincopar** names the context-plane direction. “con text” is creative framing around that name. Existing host-selected, in-memory context manifests are a partial implementation, not a completed personal context plane. Serenity is a separate future service.
+**Ouroboros** is the planned context plane. A Perspective contract describes the context a capability needs. Today, the host selects the sources and Tubular records that selection in an in-memory manifest. Serenity is a separate future service.
 
 Tubular's current leases, approvals, policy kernel, receipts, and audit are one in-memory runtime profile. A host remains responsible for identity and for any approval interface; descriptions alone do not enforce authority.
 

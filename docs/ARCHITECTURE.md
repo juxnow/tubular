@@ -2,7 +2,7 @@
 
 Tubular is the TypeScript library. AAPI means Agentic Application Programming Interface and MCCP means Model Context & Convergence Protocol; both are technologies, and the MCCP specification remains unfinished. Serenity is a separate future service for curated personal context planes and plugins.
 
-Perspective is the direction for describing a viewpoint and the associated capability contract. **Through the Looking Glass** is the portal in the architectural direction; the current projection compiler is one piece, not the entire portal. **sincopar** names the context-plane direction, with “con text” as creative phrasing. Existing in-memory context manifests and contract projections are building blocks, not a finished personal context plane or portal.
+Perspective describes a viewpoint and its associated capability contract. **Through the Looking Glass** is the envisioned portal. **Ouroboros** is the planned context plane for selecting, organizing, and carrying context across perspectives. Tubular currently implements contract projections and in-memory context manifests. The full portal and personal context plane remain future work.
 
 The current typed path is:
 
@@ -96,7 +96,7 @@ The following planes describe Totally Tubular's implementation profile. They do 
 
 ### Context building blocks
 
-The current in-memory context implementation creates snapshots from explicitly selected sources. Every snapshot records its classification, disclosure policy, byte length, digest, capture time, and provenance. A manifest records which requested sources were included or omitted. This is a building block for sincopar, not the completed context plane.
+Tubular implements part of **Ouroboros** through in-memory snapshots of sources the host explicitly selects. Every snapshot records its classification, disclosure policy, byte length, digest, capture time, and provenance. A manifest records which requested sources were included or omitted.
 
 ### Executable contract plane
 
