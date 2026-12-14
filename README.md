@@ -32,9 +32,12 @@ Requirements: Node.js 24 or newer and npm. From a source checkout:
 npm ci
 npm run example
 npm run example:governed
+npm run example:mcp
 ```
 
 The hello example retains the original read-only API. The governed example generates a binding from `examples/governed/tools.ts`, denies an out-of-scope request, requires exact approval, executes an in-memory write, replays its receipt without repeating the write, and verifies the audit chain. Its human review is explicitly simulated. No model provider or network service is required.
+
+The MCP example runs the documented project-search handler through a real stdio client and server, including host denial and malformed-input checks. See the [MCP quickstart](https://github.com/juxnow/tubular/tree/mainframe/examples/hello#project-search-through-mcp) for client configuration and the standalone package setup.
 
 ## Working on Tubular ∴
 
@@ -47,6 +50,9 @@ The hello example retains the original read-only API. The governed example gener
 | `npm run check` | Run the full project check. |
 | `npm run example` | Build and run the read-only example. |
 | `npm run example:governed` | Build and run the governed example. |
+| `npm run example:mcp` | Build and verify the typed MCP stdio example. |
+| `npm run example:mcp:build` | Build the MCP example for a local client to launch. |
+| `npm run example:mcp:check` | Check binding drift and exercise the stdio server. |
 
 `docs` regenerates checked-in documentation. The examples build and regenerate example files; `docs:check` checks documentation without rewriting it.
 
@@ -155,7 +161,7 @@ import { findProjects } from "../generated/tools.js";
 const runtime = createToolRuntime({
   definitions: [
     findProjects({
-      name: "projects.find",
+      name: "projects_find",
       effect: "read",
     }),
   ],
@@ -164,7 +170,7 @@ const runtime = createToolRuntime({
 });
 
 const context = { projects: ["Tony context plane", "Tubular"] };
-const result = await runtime.invoke("projects.find", { query: "tony" }, context);
+const result = await runtime.invoke("projects_find", { query: "tony" }, context);
 console.log(result);
 ```
 
@@ -203,10 +209,21 @@ For the read-only runtime above, bind the same runtime and its host-selected con
 
 ```ts
 import { createTypedMcpServer } from "@juxnow/tubular/mcp";
+import { serveStdio, StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 
-const server = createTypedMcpServer({ runtime, context });
-// Connect the returned MCP SDK server to the transport your host controls.
+const handle = serveStdio(() => createTypedMcpServer({ runtime, context }), {
+  transport: new StdioServerTransport(process.stdin, process.stdout, {
+    maxBufferSize: 1_048_576,
+  }),
+  onerror: () => console.error("MCP transport error"),
+});
+process.once("SIGTERM", () => { void handle.close(); });
+process.once("SIGINT", () => { void handle.close(); });
 ```
+
+This host imports `@modelcontextprotocol/server/stdio` directly, so declare `@modelcontextprotocol/server@2.4.0` as an application dependency. Keep standard output exclusively for MCP traffic. The [complete launcher](https://github.com/juxnow/tubular/blob/mainframe/examples/hello/mcp-server.ts) includes startup and shutdown error handling. Configure clients to launch its compiled file directly, not a build script. This local read-only example is separate from the older proposal-only `npm run mcp` demo.
+
+Use short camelCase or snake_case tool names. Both MCP adapters and OpenAPI operation IDs share a portable naming policy: an ASCII letter followed by letters, digits, or underscores, at most 64 characters. Existing dotted identifiers are normalized at the adapter boundary; authorization still uses their exact canonical identity. Collisions and overlong names fail before exposure. Hosts can supply aliases and reserve space for client-added prefixes. See [portable function names and migration](https://github.com/juxnow/tubular/blob/mainframe/docs/MODEL_TOOL_NAMES.md).
 
 The same catalog can drive other consumers:
 

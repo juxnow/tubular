@@ -12,6 +12,7 @@
         "x-documentation-projection": true,
         "x-network-endpoint": false,
         "operationId": "findProjects",
+        "x-tubular-tool-name": "findProjects",
         "description": "Find projects in the selected workspace without fetching additional context.",
         "summary": "Find projects",
         "x-tubular-effect": "read",

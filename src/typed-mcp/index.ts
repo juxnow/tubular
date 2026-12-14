@@ -1,4 +1,5 @@
 import { fromJsonSchema, McpServer } from "@modelcontextprotocol/server";
+import { createToolNameBindings, type ToolNameOptions } from "../contracts/tool-names.js";
 import type { JsonObject, JsonValue } from "../core/json.js";
 import { isJsonObject, stableStringify } from "../core/json.js";
 import { tubularVersion } from "../generated/version.js";
@@ -7,7 +8,7 @@ import type { ToolRuntime } from "../typed-tools/index.js";
 
 /** Native MCP discovery fields, projected without introducing transport authority. */
 export interface TypedMcpToolDefinition {
-  /** Runtime registry name accepted by tools/call. */
+  /** Portable external identifier accepted by tools/call, mapped to the exact canonical runtime name. */
   readonly name: string;
   /** Optional source summary for client display. */
   readonly title?: string;
@@ -19,15 +20,46 @@ export interface TypedMcpToolDefinition {
   readonly outputSchema: JsonObject;
 }
 
+/** Exact dispatch mapping retained by the adapter after validating all external names. */
+export interface TypedMcpToolBinding {
+  /** Exact registry identity used for runtime authorization and invocation. */
+  readonly canonicalName: string;
+  /** Native definition advertised to clients, with its portable external name. */
+  readonly descriptor: TypedMcpToolDefinition;
+}
+
+/** Derive native definitions and their dispatch mapping together; fail before registration on naming conflicts. */
+export function createTypedMcpToolBindings(
+  catalog: ToolCatalog,
+  options: ToolNameOptions = {},
+): readonly TypedMcpToolBinding[] {
+  const tools = catalog.list();
+  const bindings = createToolNameBindings(
+    tools.map((tool) => tool.name),
+    options,
+  );
+  return tools.map((tool, index) => {
+    const binding = bindings[index];
+    if (binding === undefined) throw new Error("Missing MCP tool name binding");
+    return {
+      canonicalName: binding.canonicalName,
+      descriptor: {
+        name: binding.name,
+        description: tool.description,
+        ...(tool.title === undefined ? {} : { title: tool.title }),
+        inputSchema: structuredClone(objectSchema(tool.inputSchema, tool.name, "input")),
+        outputSchema: structuredClone(objectSchema(tool.outputSchema, tool.name, "output")),
+      },
+    };
+  });
+}
+
 /** Produce the same native definitions used for MCP registration and checked-in discovery artifacts. */
-export function projectTypedMcpTools(catalog: ToolCatalog): readonly TypedMcpToolDefinition[] {
-  return catalog.list().map((tool) => ({
-    name: tool.name,
-    description: tool.description,
-    ...(tool.title === undefined ? {} : { title: tool.title }),
-    inputSchema: structuredClone(objectSchema(tool.inputSchema, tool.name, "input")),
-    outputSchema: structuredClone(objectSchema(tool.outputSchema, tool.name, "output")),
-  }));
+export function projectTypedMcpTools(
+  catalog: ToolCatalog,
+  options: ToolNameOptions = {},
+): readonly TypedMcpToolDefinition[] {
+  return createTypedMcpToolBindings(catalog, options).map((binding) => binding.descriptor);
 }
 
 /** Host runtime and server display identity for a native MCP adapter; authentication remains a transport concern. */
@@ -40,6 +72,8 @@ export interface TypedMcpOptions<Context> {
   readonly name?: string;
   /** MCP server display version. Defaults to the installed Tubular version. */
   readonly version?: string;
+  /** Portable name overrides and client-prefix budget; does not change runtime identity or authority. */
+  readonly toolNames?: ToolNameOptions;
 }
 
 /** Require an object-shaped native MCP contract; adapt object unions without widening their accepted values. */
@@ -69,12 +103,14 @@ function objectSchema(schema: JsonValue, toolName: string, direction: string): J
  * The MCP client never supplies or selects the host's context.
  */
 export function createTypedMcpServer<Context>(options: TypedMcpOptions<Context>): McpServer {
+  const bindings = createTypedMcpToolBindings(options.runtime, options.toolNames);
   const server = new McpServer({
     name: options.name ?? "tubular",
     version: options.version ?? tubularVersion,
   });
 
-  for (const tool of projectTypedMcpTools(options.runtime)) {
+  for (const binding of bindings) {
+    const tool = binding.descriptor;
     const inputSchema = tool.inputSchema;
     const outputSchema = tool.outputSchema;
     server.registerTool(
@@ -86,7 +122,7 @@ export function createTypedMcpServer<Context>(options: TypedMcpOptions<Context>)
         outputSchema: fromJsonSchema<JsonObject>(outputSchema),
       },
       async (input) => {
-        const result = await options.runtime.invoke(tool.name, input, options.context);
+        const result = await options.runtime.invoke(binding.canonicalName, input, options.context);
         if (result.status !== "success") {
           const reference =
             result.status === "ask" && result.proposalId !== undefined

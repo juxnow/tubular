@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import {
   accessSync,
   constants,
+  copyFileSync,
   globSync,
   mkdirSync,
   mkdtempSync,
@@ -18,7 +19,13 @@ const root = process.cwd();
 const directory = mkdtempSync(path.join(tmpdir(), "tubular-consumer-"));
 /** Execute a consumer verification command and surface nonzero exit output as a failed check. */
 function run(command: string, args: string[], cwd = directory): string {
-  const result = spawnSync(command, args, { cwd, encoding: "utf8", maxBuffer: 4 * 1024 * 1024 });
+  const result = spawnSync(command, args, {
+    cwd,
+    encoding: "utf8",
+    maxBuffer: 4 * 1024 * 1024,
+    timeout: 60_000,
+  });
+  if (result.error) throw result.error;
   if (result.status !== 0) throw new Error(`${command} failed: ${result.stderr}\n${result.stdout}`);
   return result.stdout;
 }
@@ -106,6 +113,7 @@ try {
   // This is deliberately offline and is not a clean dependency-resolution test.
   linkPackage("typescript");
   linkPackage("@modelcontextprotocol/server");
+  linkPackage("@modelcontextprotocol/client");
   linkPackage("@types/node");
   writeFileSync(path.join(directory, "package.json"), JSON.stringify({ type: "module" }));
   writeFileSync(
@@ -218,8 +226,39 @@ try {
     readFileSync(path.join(directory, "bindings.ts"), "utf8") !== before
   )
     throw new Error("Binding drift check failed");
+
+  // Compile the authored MCP example against the unpacked package. The child server
+  // must resolve public package exports, never repository source or a relative dist import.
+  const mcpDirectory = path.join(directory, "mcp-example");
+  mkdirSync(mcpDirectory);
+  for (const file of [
+    "tools.ts",
+    "mcp-host.ts",
+    "mcp-server.ts",
+    "verify-mcp.ts",
+    "tsconfig.json",
+    "tsconfig.mcp.json",
+  ]) {
+    copyFileSync(path.join(root, "examples/hello", file), path.join(mcpDirectory, file));
+  }
+  const mcpGenerate = [
+    cli,
+    "generate",
+    "--project",
+    "tsconfig.json",
+    "--entry",
+    "tools.ts",
+    "--out",
+    "schemas.json",
+    "--bindings",
+    "bindings.ts",
+  ];
+  run(process.execPath, mcpGenerate, mcpDirectory);
+  run(process.execPath, [...mcpGenerate, "--check"], mcpDirectory);
+  run(process.execPath, [compiler, "-p", "tsconfig.mcp.json"], mcpDirectory);
+  run(process.execPath, ["build/verify-mcp.js"], mcpDirectory);
   process.stdout.write(
-    "Packed consumer verified: exports, Ouroboros projections, CLI generation, TypeScript binding, runtime validation, handler protection, drift detection, cwd changes.\n",
+    "Packed consumer verified: exports, Ouroboros projections, CLI generation, TypeScript binding, runtime validation, handler protection, drift detection, cwd changes, real MCP stdio.\n",
   );
 } finally {
   rmSync(directory, { recursive: true, force: true });

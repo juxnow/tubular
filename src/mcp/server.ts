@@ -1,5 +1,6 @@
 import { fromJsonSchema, McpServer } from "@modelcontextprotocol/server";
 import { createMcpToolBindings } from "../contracts/projections.js";
+import type { ToolNameOptions } from "../contracts/tool-names.js";
 import type { JsonObject } from "../core/json.js";
 import { stableStringify } from "../core/json.js";
 import { tubularVersion } from "../generated/version.js";
@@ -19,7 +20,9 @@ function toolResult(result: GatewayResult) {
 export function buildMcpServer(
   ouroboros: OuroborosDefinition,
   gateway: ProposalOnlyGateway,
+  toolNames: ToolNameOptions = {},
 ): McpServer {
+  const bindings = createMcpToolBindings(ouroboros, toolNames);
   const server = new McpServer(
     { name: "totally-tubular", version: tubularVersion },
     {
@@ -28,7 +31,7 @@ export function buildMcpServer(
     },
   );
 
-  for (const binding of createMcpToolBindings(ouroboros)) {
+  for (const binding of bindings) {
     const descriptor = binding.descriptor;
     const options = {
       title: descriptor.title,

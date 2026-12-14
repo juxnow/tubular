@@ -3,6 +3,7 @@ import {
   projectMcpTools,
   projectOpenApi,
 } from "../contracts/projections.js";
+import type { ToolNameOptions } from "../contracts/tool-names.js";
 import { deepFreezeJsonObject, type JsonObject, sha256, stableStringify } from "../core/json.js";
 import {
   type OuroborosDefinition,
@@ -27,11 +28,14 @@ export interface LookingGlassCompilation extends JsonObject {
 }
 
 /** Verify a portable definition and seal its deterministic catalog, MCP, and OpenAPI projections into one digest-bound bundle. */
-export function compileLookingGlass(ouroboros: OuroborosDefinition): LookingGlassCompilation {
+export function compileLookingGlass(
+  ouroboros: OuroborosDefinition,
+  options: LookingGlassOptions = {},
+): LookingGlassCompilation {
   const sourceOuroboros = referenceOuroboros(ouroboros);
   const contractCatalog = projectContractCatalog(ouroboros);
-  const mcpTools = projectMcpTools(ouroboros);
-  const openApi = projectOpenApi(ouroboros);
+  const mcpTools = projectMcpTools(ouroboros, options.mcpNames);
+  const openApi = projectOpenApi(ouroboros, options.operationNames);
   const body = {
     protocol: "looking-glass.compilation/v0" as const,
     sourceOuroboros,
@@ -43,4 +47,12 @@ export function compileLookingGlass(ouroboros: OuroborosDefinition): LookingGlas
     ...body,
     digest: sha256(stableStringify(body)),
   });
+}
+
+/** Host-selected projection naming overrides, included through the generated artifacts in the compilation digest. */
+export interface LookingGlassOptions {
+  /** MCP aliases use the proposal source key tt.propose.<capability-id> or tt.proposal.status. */
+  readonly mcpNames?: ToolNameOptions;
+  /** OpenAPI operation aliases use exact capability IDs. */
+  readonly operationNames?: ToolNameOptions;
 }

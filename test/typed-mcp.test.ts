@@ -1,7 +1,11 @@
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { beforeAll, describe, expect, it } from "vitest";
 import packageMetadata from "../package.json" with { type: "json" };
-import { createTypedMcpServer } from "../src/typed-mcp/index.js";
+import {
+  createTypedMcpServer,
+  createTypedMcpToolBindings,
+  projectTypedMcpTools,
+} from "../src/typed-mcp/index.js";
 import { createToolRuntime, defineTool } from "../src/typed-tools/index.js";
 import { compileToolSchemas, type ToolSchemas } from "../src/typegen/index.js";
 
@@ -24,6 +28,85 @@ beforeAll(() => {
 });
 
 describe("typed MCP adapter", () => {
+  it.each([false, true])(
+    "routes portable names to exact canonical authorization (alias %s)",
+    async (useAlias) => {
+      const authorized: string[] = [];
+      let deny = false;
+      const runtime = createToolRuntime<HostContext>({
+        definitions: [
+          defineTool({
+            name: "projects.find",
+            description: "Fixture greeting",
+            effect: "read",
+            handler: generatedGreet,
+          }),
+        ],
+        schemas: { "projects.find": schema },
+        authorize: ({ tool, context }) => {
+          authorized.push(tool.name);
+          return deny ? "DENY" : context.decision;
+        },
+      });
+      const toolNames = {
+        clientPrefix: "mcp_tubular-projects_",
+        aliases: useAlias ? { "projects.find": "lookup" } : {},
+      };
+      const externalName = useAlias ? "lookup" : "projects_find";
+      const bindings = createTypedMcpToolBindings(runtime, toolNames);
+      expect(bindings[0]).toMatchObject({
+        canonicalName: "projects.find",
+        descriptor: { name: externalName },
+      });
+      const context: HostContext = { principal: "trusted", decision: "ALLOW" };
+      const server = createTypedMcpServer({ runtime, context, toolNames });
+      const client = new Client({ name: "naming-test", version: "1" });
+      const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+      await server.connect(serverTransport);
+      await client.connect(clientTransport);
+      try {
+        const listed = (await client.listTools()).tools;
+        expect(listed.map((tool) => tool.name)).toEqual([externalName]);
+        expect(listed[0]?.inputSchema).toEqual(
+          projectTypedMcpTools(runtime, toolNames)[0]?.inputSchema,
+        );
+        const result = await client.callTool({ name: externalName, arguments: { text: "hello" } });
+        expect(result.structuredContent).toEqual({ greeting: "hello, trusted" });
+        expect(authorized).toEqual(["projects.find"]);
+        deny = true;
+        expect(
+          (await client.callTool({ name: externalName, arguments: { text: "hello" } })).isError,
+        ).toBe(true);
+        expect(authorized).toEqual(["projects.find", "projects.find"]);
+        await expect(
+          client.callTool({ name: "projects.find", arguments: { text: "hello" } }),
+        ).rejects.toThrow();
+        expect(authorized).toHaveLength(2);
+      } finally {
+        await client.close();
+        await server.close();
+      }
+    },
+  );
+
+  it("rejects ambiguous normalized names before exposing a server", () => {
+    const runtime = createToolRuntime<HostContext>({
+      definitions: ["projects.find", "projects_find"].map((name) =>
+        defineTool({
+          name,
+          description: "Fixture greeting",
+          effect: "read",
+          handler: generatedGreet,
+        }),
+      ),
+      schemas: { "projects.find": schema, projects_find: schema },
+      authorize: () => "DENY",
+    });
+    expect(() => projectTypedMcpTools(runtime)).toThrow(/collision/);
+    expect(() =>
+      createTypedMcpServer({ runtime, context: { principal: "host", decision: "DENY" } }),
+    ).toThrow(/collision/);
+  });
   it("preserves object-only output unions in MCP discovery and validation", async () => {
     const variant = (kind: string, field: string) => ({
       type: "object",

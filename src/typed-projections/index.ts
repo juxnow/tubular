@@ -1,3 +1,4 @@
+import { createToolNameBindings, type ToolNameOptions } from "../contracts/tool-names.js";
 import type { JsonObject, JsonValue } from "../core/json.js";
 import { runtimeContractSchemas } from "../generated/runtime-contracts.js";
 import { tubularVersion } from "../generated/version.js";
@@ -25,6 +26,8 @@ export interface OpenApiOptions {
   readonly version: string;
   /** Human-readable semantics exposed in discovery; descriptive text does not enforce runtime policy. */
   readonly description?: string;
+  /** Naming policy for operation IDs; canonical runtime names remain explicit metadata. */
+  readonly toolNames?: ToolNameOptions;
 }
 
 /** Sort descriptors by name and reject empty or duplicate names before generating deterministic projections. */
@@ -89,7 +92,14 @@ export function projectTypedOpenApi(catalog: ToolCatalog, options: OpenApiOption
   const schemas: Record<string, JsonValue> = {
     ToolInputValidationFailure: structuredClone(runtimeContractSchemas.ToolInputValidationFailure),
   };
-  orderedTools(catalog).forEach((tool, index) => {
+  const tools = orderedTools(catalog);
+  const names = createToolNameBindings(
+    tools.map((tool) => tool.name),
+    options.toolNames,
+  );
+  tools.forEach((tool, index) => {
+    const binding = names[index];
+    if (binding === undefined) throw new Error("Missing operation name binding");
     const inputKey = `Tool${index}Input`;
     const outputKey = `Tool${index}Output`;
     schemas[inputKey] = structuredClone(tool.inputSchema);
@@ -107,7 +117,8 @@ export function projectTypedOpenApi(catalog: ToolCatalog, options: OpenApiOption
       post: {
         "x-documentation-projection": true,
         "x-network-endpoint": false,
-        operationId: tool.name,
+        operationId: binding.name,
+        "x-tubular-tool-name": binding.canonicalName,
         description: tool.description,
         ...(tool.title === undefined ? {} : { summary: tool.title }),
         ...(tool.deprecated === undefined ? {} : { deprecated: tool.deprecated }),
