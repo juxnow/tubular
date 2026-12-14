@@ -76,7 +76,11 @@ describe("typed contract projections", () => {
   });
 
   it("uses reusable schema references and safely encoded operation paths", () => {
-    const document = projectTypedOpenApi(catalog, { title: "My Tools", version: "1.2.3" });
+    const document = projectTypedOpenApi(catalog, {
+      title: "My Tools",
+      version: "1.2.3",
+      toolNames: { aliases: { "..": "parent" } },
+    });
     expect(document).toMatchObject({
       openapi: "3.1.0",
       "x-documentation-projection": true,
@@ -87,7 +91,8 @@ describe("typed contract projections", () => {
           post: {
             "x-documentation-projection": true,
             "x-network-endpoint": false,
-            operationId: "..",
+            operationId: "parent",
+            "x-tubular-tool-name": "..",
             description: "Describe items",
             "x-tubular-effect": "read",
             requestBody: {
@@ -110,7 +115,8 @@ describe("typed contract projections", () => {
           post: {
             "x-documentation-projection": true,
             "x-network-endpoint": false,
-            operationId: "../x/y?z",
+            operationId: "x_y_z",
+            "x-tubular-tool-name": "../x/y?z",
             description: "Find matching items",
             "x-tubular-effect": "read",
             requestBody: {
@@ -155,5 +161,32 @@ describe("typed contract projections", () => {
         { title: "API", version: "1" },
       ),
     ).toThrow("valid Unicode");
+  });
+
+  it("rejects ambiguous operation IDs and accepts explicit aliases without changing paths", () => {
+    const descriptor = descriptors[0];
+    if (!descriptor) throw new Error("Expected descriptor");
+    const catalog = {
+      list: () => ["projects.find", "projects_find"].map((name) => ({ ...descriptor, name })),
+    };
+    const options = { title: "Projects", version: "1" };
+    expect(() => projectTypedOpenApi(catalog, options)).toThrow(/collision/);
+    const toolNames = { aliases: { "projects.find": "search_projects" } };
+    expect(projectTypedOpenApi(catalog, { ...options, toolNames })).toMatchObject({
+      paths: {
+        "/tools/tool-projects.find": {
+          post: { operationId: "search_projects", "x-tubular-tool-name": "projects.find" },
+        },
+        "/tools/tool-projects_find": {
+          post: { operationId: "projects_find", "x-tubular-tool-name": "projects_find" },
+        },
+      },
+    });
+    expect(() =>
+      projectTypedOpenApi(catalog, {
+        ...options,
+        toolNames: { ...toolNames, maxLength: 10 },
+      }),
+    ).toThrow(/budget/);
   });
 });

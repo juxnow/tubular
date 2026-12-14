@@ -1,9 +1,14 @@
 # Project search through MCP
 
 This example exposes the documented `findProjects` handler as the native MCP
-tool `projects.find`. The launcher selects three synthetic project names and
+tool `projects_find`. The launcher selects three synthetic project names and
 permits read access. Tool arguments can filter that selection; they cannot add
 projects or change authorization.
+
+The shared [naming policy](../../docs/MODEL_TOOL_NAMES.md) validates every exposed
+function name. This host also reserves space for the client-added
+`mcp_tubular-projects_` prefix. Update `projectToolNames.clientPrefix` when using
+a different client prefix or configured server key.
 
 ## Build and verify
 
@@ -51,7 +56,7 @@ in their own settings.
 }
 ```
 
-Have the client list tools and call `projects.find` with:
+Have the client list tools and call `projects_find` with:
 
 ```json
 { "query": "tubular", "limit": 1 }
@@ -95,10 +100,19 @@ Copy the authored TypeScript files and both TypeScript configurations into an
 ES-module project. Install Tubular and the SDK packages imported directly by the
 example. The client dependency is needed only for the verification script.
 
+The naming API is new in this source revision. Until a published release includes
+it, create a package from this checkout and install that tarball in the consumer:
+
+```sh
+npm pack --pack-destination /absolute/path/to/package-output
+```
+
+In the consumer project, replace the tarball path with that generated file:
+
 ```sh
 npm init -y
 npm pkg set type=module
-npm install @juxnow/tubular@0.0.0 @modelcontextprotocol/server@2.4.0
+npm install /absolute/path/to/package-output/juxnow-tubular-0.0.0.tgz @modelcontextprotocol/server@2.4.0
 npm install --save-dev typescript@6 @types/node@24 @modelcontextprotocol/client@2.4.0
 npm exec -- tubular generate --project tsconfig.json --entry tools.ts --out schemas.json --bindings bindings.ts
 npm exec -- tsc -p tsconfig.mcp.json
@@ -121,3 +135,18 @@ demo; it does not launch this project-search server.
 No HTTP endpoint is provided. A future HTTP host needs its own authentication,
 session handling, request limits, and applicable token audience checks. The stdio
 buffer cap is not a complete resource-isolation boundary.
+
+## Antigravity tool discovery
+
+This example uses an underscore because Antigravity validates the full name
+`mcp_<serverName>_<toolName>` against `^[a-zA-Z0-9_-]{1,64}$`. A dotted name such
+as the previous `projects.find` can leave the server connected while its tool is
+rejected during discovery. The verification client checks this restriction on
+the discovered name, including the configured `tubular-projects` server prefix.
+
+After updating an existing checkout, rebuild with `npm run example:mcp:build`
+and restart the configured MCP server in the client so it discovers
+`projects_find`. Keep the same server command and path. Do not edit generated
+client schema caches or loosen tool permissions to repair a name-validation
+failure. The handler, generated schemas, selected synthetic context, and host
+authorization are unchanged.

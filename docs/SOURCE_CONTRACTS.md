@@ -62,6 +62,8 @@ export interface SearchInput {
 
 The host may deliberately override a bound tool's description. Otherwise the source function supplies it. Source schemas travel through runtime descriptors, capability manifests, OpenAPI components, and native MCP definitions. Object-only output unions acquire their implied object root when projected to MCP. Metadata never changes the identity, lease, selected context, or approval supplied by the trusted host.
 
+MCP function names and OpenAPI operation IDs use the shared [portable naming policy](MODEL_TOOL_NAMES.md). Their normalized names map to exact canonical identities; source schemas and authorization are unchanged. Hosts can provide aliases and client-prefix budgets. Canonical manifests are discovery metadata, not provider-native function definitions.
+
 ## Unsupported features and limits
 
 Only UUID is an asserted format. Date/time, URI, email, and other format tags fail rather than advertise unimplemented validation. Multiple-of constraints, unique items, dictionary/property-count constraints, custom validators, and TSOA-specific tags such as `isLong`, `isDate`, and `nullable` are unsupported. Use TypeScript for nullability and allowed values. Unknown contract tags fail clearly.

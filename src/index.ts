@@ -11,6 +11,7 @@ export * from "./contracts/projections.js";
 export * from "./contracts/registry.js";
 export * from "./contracts/schema.js";
 export * from "./contracts/tool-contract.js";
+export * from "./contracts/tool-names.js";
 export * from "./contracts/tool-results.js";
 export * from "./core/errors.js";
 export * from "./core/json.js";

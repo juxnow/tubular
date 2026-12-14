@@ -6,6 +6,7 @@ import {
   type OuroborosDefinition,
   referenceOuroboros,
 } from "../ouroboros/definition.js";
+import { createToolNameBindings, type ToolNameOptions } from "./tool-names.js";
 
 /** Project a portable capability into discovery metadata without creating an execution surface. */
 function capabilityProjection(capability: CapabilityDefinition): JsonObject {
@@ -90,12 +91,24 @@ export interface McpToolBinding {
 }
 
 /** Derive proposal-only native MCP definitions and a safe status tool from the portable contract. */
-export function createMcpToolBindings(ouroboros: OuroborosDefinition): readonly McpToolBinding[] {
+export function createMcpToolBindings(
+  ouroboros: OuroborosDefinition,
+  options: ToolNameOptions = {},
+): readonly McpToolBinding[] {
   const sourceOuroboros = referenceOuroboros(ouroboros);
-  const names = new Set<string>();
+  const statusSourceName = "tt.proposal.status";
+  const names = new Map(
+    createToolNameBindings(
+      [
+        ...ouroboros.capabilities.map((capability) => `tt.propose.${capability.id}`),
+        statusSourceName,
+      ],
+      options,
+    ).map((binding) => [binding.canonicalName, binding.name]),
+  );
   const bindings: McpToolBinding[] = ouroboros.capabilities.map((capability) => {
-    const name = `tt.propose.${capability.id}`;
-    ensureUnique(names, name, "MCP name");
+    const name = names.get(`tt.propose.${capability.id}`);
+    if (name === undefined) throw new Error("Missing proposal tool name binding");
     const descriptor = deepFreezeJsonObject({
       name,
       title: `Propose: ${capability.title}`,
@@ -120,8 +133,8 @@ export function createMcpToolBindings(ouroboros: OuroborosDefinition): readonly 
     });
   });
 
-  const statusName = "tt.proposal.status";
-  ensureUnique(names, statusName, "MCP name");
+  const statusName = names.get(statusSourceName);
+  if (statusName === undefined) throw new Error("Missing status tool name binding");
   bindings.push(
     Object.freeze({
       descriptor: deepFreezeJsonObject({
@@ -136,7 +149,7 @@ export function createMcpToolBindings(ouroboros: OuroborosDefinition): readonly 
             proposalId: {
               type: "string",
               pattern: PROPOSAL_ID_PATTERN,
-              description: "Proposal identifier returned by a tt.propose.* tool",
+              description: "Proposal identifier returned by a proposal tool",
             },
           },
         },
@@ -164,8 +177,11 @@ export function projectContractCatalog(ouroboros: OuroborosDefinition): JsonObje
 }
 
 /** Wrap the legacy proposal-only MCP definitions for deterministic documentation output. */
-export function projectMcpTools(ouroboros: OuroborosDefinition): JsonObject {
-  const bindings = createMcpToolBindings(ouroboros);
+export function projectMcpTools(
+  ouroboros: OuroborosDefinition,
+  options: ToolNameOptions = {},
+): JsonObject {
+  const bindings = createMcpToolBindings(ouroboros, options);
 
   return {
     protocol: "looking-glass.mcp-tools/v0",
@@ -177,17 +193,25 @@ export function projectMcpTools(ouroboros: OuroborosDefinition): JsonObject {
 }
 
 /** Produce OpenAPI 3.1 documentation for hypothetical HTTP paths; no HTTP adapter or authorization middleware is installed. */
-export function projectOpenApi(ouroboros: OuroborosDefinition): JsonObject {
+export function projectOpenApi(
+  ouroboros: OuroborosDefinition,
+  options: ToolNameOptions = {},
+): JsonObject {
   const sourceOuroboros = referenceOuroboros(ouroboros);
   const paths: Record<string, JsonValue> = {};
   const pathNames = new Set<string>();
-  const operationIds = new Set<string>();
+  const operationIds = new Map(
+    createToolNameBindings(
+      ouroboros.capabilities.map((capability) => capability.id),
+      options,
+    ).map((binding) => [binding.canonicalName, binding.name]),
+  );
 
   for (const capability of ouroboros.capabilities) {
     const path = `/tools/${capability.id.replaceAll(".", "/")}`;
-    const operationId = capability.id.replaceAll(".", "_").replaceAll("-", "_");
+    const operationId = operationIds.get(capability.id);
+    if (operationId === undefined) throw new Error("Missing operation name binding");
     ensureUnique(pathNames, path, "OpenAPI path");
-    ensureUnique(operationIds, operationId, "OpenAPI operation id");
     paths[path] = {
       post: {
         operationId,

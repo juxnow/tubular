@@ -57,6 +57,10 @@ It also copies the authored `examples/hello` MCP host, handler, and verification
 
 `npm run example:mcp:check` checks the source example's artifact drift and runs the same transport verification before the packed-consumer check. These checks use synthetic host-selected project data and do not certify any third-party MCP application's UI, production authentication, or durable effects.
 
+The example also checks Antigravity's complete `mcp_<serverName>_<toolName>` identifier constraint against the discovered tool name. This catches client rejection of dotted names even when a standard MCP client accepts the server. A live Antigravity discovery and call remain separate integration checks.
+
+Naming regressions cover preserved valid names, normalization, collisions, explicit aliases, malformed Unicode, and client-prefix length budgets. In-memory MCP exchanges verify that normalized and aliased calls still reach the exact canonical runtime authorization and kernel proposal path. OpenAPI and Looking Glass tests verify the same policy in projections and retain source identity through alias changes.
+
 The default Vitest timeout remains unchanged. Diagnose unnecessary project compilation, subprocesses, and shared resources before considering a larger timeout. Use the same worker count when comparing local runs:
 
 ```sh

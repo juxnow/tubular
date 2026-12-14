@@ -40,7 +40,7 @@
         ],
         "type": "object"
       },
-      "name": "tt.propose.workspace.note.append",
+      "name": "tt_propose_workspace_note_append",
       "title": "Propose: Append a workspace note",
       "x-ouroboros-capability": {
         "authority": {
@@ -232,7 +232,7 @@
         "additionalProperties": false,
         "properties": {
           "proposalId": {
-            "description": "Proposal identifier returned by a tt.propose.* tool",
+            "description": "Proposal identifier returned by a proposal tool",
             "pattern": "^proposal_[A-Za-z0-9_-]{1,64}_[1-9][0-9]*$",
             "type": "string"
           }
@@ -242,7 +242,7 @@
         ],
         "type": "object"
       },
-      "name": "tt.proposal.status",
+      "name": "tt_proposal_status",
       "title": "Check proposal status"
     }
   ]

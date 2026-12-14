@@ -124,9 +124,9 @@ Policy decisions, approval events, execution attempts, and receipts are chained 
 
 ## Optional MCP adapter and profile
 
-The executable MCP stdio server is a narrow adapter over the Totally Tubular runtime. Its trusted launcher fixes the principal, lease, and context manifest before a model request arrives. Models can create a proposal through `tt.propose.<canonical-capability>` or inspect their own redacted proposal through `tt.proposal.status`.
+The executable MCP stdio server is a narrow adapter over the Totally Tubular runtime. Its trusted launcher fixes the principal, lease, and context manifest before a model request arrives. Models can create a proposal through `tt_propose_<normalized-capability-id>` or inspect their own redacted proposal through `tt_proposal_status`.
 
-Proposal-only behavior and the `tt.*` names are not canonical Ouroboros semantics. They are choices made by this MCP projector and runtime adapter. Another MCP binding could safely expose a non-effecting capability directly, or use a different naming convention, if it preserves the manifest's declared authority, effects, and execution guarantees.
+Proposal-only behavior and the `tt_` prefix are not canonical Ouroboros semantics. They are choices made by this MCP projector and runtime adapter. External names follow the shared [portable naming policy](MODEL_TOOL_NAMES.md) while dispatch retains the exact canonical capability identity. Another MCP binding could safely expose a non-effecting capability directly if it preserves the manifest's declared authority, effects, and execution guarantees.
 
 Approval, execution, lease issuance, context registration, revocation, audit mutation, and raw state export remain absent from this model-facing wire surface. See [MCP_GATEWAY.md](MCP_GATEWAY.md) for that adapter's exact boundary.
 

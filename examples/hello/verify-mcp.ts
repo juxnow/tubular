@@ -6,7 +6,7 @@ import { projectTypedMcpTools } from "@juxnow/tubular/mcp";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { findProjects } from "./bindings.js";
-import { projectContext } from "./mcp-host.js";
+import { projectContext, projectToolName, projectToolNames } from "./mcp-host.js";
 
 const serverPath = fileURLToPath(new URL("./mcp-server.js", import.meta.url));
 const timeout = 10_000;
@@ -29,21 +29,26 @@ async function verifySession(allowReads: boolean): Promise<void> {
   try {
     await client.connect(transport, { timeout });
     const catalog = createToolRuntime({
-      definitions: [findProjects({ name: "projects.find", effect: "read" })],
+      definitions: [findProjects({ name: projectToolName, effect: "read" })],
       authorize: () => "DENY",
     });
-    const expected = projectTypedMcpTools(catalog)[0];
+    const expected = projectTypedMcpTools(catalog, projectToolNames)[0];
     assert(expected);
     const { tools } = await client.listTools(undefined, { timeout });
     assert.equal(tools.length, 1);
     assert.equal(tools[0]?.name, expected.name);
+    assert.match(
+      `mcp_tubular-projects_${tools[0]?.name}`,
+      /^[a-zA-Z0-9_-]{1,64}$/,
+      "Example discovery must fit Antigravity's complete tool-name constraint",
+    );
     assert.equal(tools[0]?.description, expected.description);
     assert.deepEqual(tools[0]?.inputSchema, expected.inputSchema);
     assert.deepEqual(tools[0]?.outputSchema, expected.outputSchema);
     assert.equal(tools[0]?.inputSchema.additionalProperties, false);
 
     const result = await client.callTool(
-      { name: "projects.find", arguments: { query: "TUBULAR", limit: 1 } },
+      { name: projectToolName, arguments: { query: "TUBULAR", limit: 1 } },
       { timeout },
     );
     if (!allowReads) {
@@ -56,7 +61,7 @@ async function verifySession(allowReads: boolean): Promise<void> {
     assert.deepEqual(result.structuredContent, { projects: [projectContext.projects[0]] });
     const concurrent = await Promise.all(
       projectContext.projects.map((query) =>
-        client.callTool({ name: "projects.find", arguments: { query } }, { timeout }),
+        client.callTool({ name: projectToolName, arguments: { query } }, { timeout }),
       ),
     );
     for (const [index, response] of concurrent.entries()) {
@@ -71,14 +76,14 @@ async function verifySession(allowReads: boolean): Promise<void> {
       { query: "Tubular", allowReads: true },
     ]) {
       const rejected = await client.callTool(
-        { name: "projects.find", arguments: args },
+        { name: projectToolName, arguments: args },
         { timeout },
       );
       assert.equal(rejected.isError, true);
       assert.equal(rejected.structuredContent, undefined);
     }
     const afterRejection = await client.callTool(
-      { name: "projects.find", arguments: { query: "no matching project" } },
+      { name: projectToolName, arguments: { query: "no matching project" } },
       { timeout },
     );
     assert.equal(afterRejection.isError, false);

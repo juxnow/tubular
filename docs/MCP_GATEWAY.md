@@ -24,14 +24,16 @@ See [OUROBOROS_CONTRACT.md](OUROBOROS_CONTRACT.md) for the experimental contract
 For every capability compiled from the current canonical runtime contracts, the server registers one proposal wrapper:
 
 ```text
-tt.propose.<canonical-contract-name>
+tt_propose_<normalized-capability-id>
 ```
 
-The current catalog therefore exposes `tt.propose.workspace.note.append`. Its arguments are validated against the same closed JSON Schema and runtime parser used by the kernel. A successful call records a proposal and returns only a redacted status view.
+The current catalog therefore exposes `tt_propose_workspace_note_append`. Its arguments are validated against the same closed JSON Schema and runtime parser used by the kernel. A successful call records a proposal and returns only a redacted status view.
 
-The `tt.propose.*` wrapper name is projection metadata. The canonical capability remains `workspace.note.append`. An MCP caller must not infer that another Ouroboros implementation uses this prefix, creates proposals, or has human approval in its lifecycle.
+The `tt_propose_*` wrapper name is projection metadata. The canonical capability remains `workspace.note.append`. An MCP caller must not infer that another Ouroboros implementation uses this prefix, creates proposals, or has human approval in its lifecycle.
 
-The server also exposes `tt.proposal.status`, which accepts one proposal ID. Status lookup is scoped to the principal fixed by the launcher, so another principal's proposal is indistinguishable from a missing proposal.
+The server also exposes `tt_proposal_status`, which accepts one proposal ID. Status lookup is scoped to the principal fixed by the launcher, so another principal's proposal is indistinguishable from a missing proposal.
+
+Both names pass through the shared [portable function-name policy](MODEL_TOOL_NAMES.md). Conflicts or length overflows fail startup. A trusted launcher can supply explicit aliases and a client-prefix budget without changing the capability ID used by the gateway. Existing clients must refresh discovery after the change from dotted function names.
 
 Safe status fields are limited to:
 

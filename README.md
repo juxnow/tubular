@@ -197,7 +197,7 @@ import { findProjects } from "../generated/tools.js";
 const runtime = createToolRuntime({
   definitions: [
     findProjects({
-      name: "projects.find",
+      name: "projects_find",
       effect: "read",
     }),
   ],
@@ -206,7 +206,7 @@ const runtime = createToolRuntime({
 });
 
 const context = { projects: ["Tony context plane", "Tubular"] };
-const result = await runtime.invoke("projects.find", { query: "tony" }, context);
+const result = await runtime.invoke("projects_find", { query: "tony" }, context);
 console.log(result);
 ```
 
@@ -258,6 +258,8 @@ process.once("SIGINT", () => { void handle.close(); });
 ```
 
 This host imports `@modelcontextprotocol/server/stdio` directly, so declare `@modelcontextprotocol/server@2.4.0` as an application dependency. Keep standard output exclusively for MCP traffic. The [complete launcher](https://github.com/juxnow/tubular/blob/mainframe/examples/hello/mcp-server.ts) includes startup and shutdown error handling. Configure clients to launch its compiled file directly, not a build script. This local read-only example is separate from the older proposal-only `npm run mcp` demo.
+
+Use short camelCase or snake_case tool names. Both MCP adapters and OpenAPI operation IDs share a portable naming policy: an ASCII letter followed by letters, digits, or underscores, at most 64 characters. Existing dotted identifiers are normalized at the adapter boundary; authorization still uses their exact canonical identity. Collisions and overlong names fail before exposure. Hosts can supply aliases and reserve space for client-added prefixes. See [portable function names and migration](https://github.com/juxnow/tubular/blob/mainframe/docs/MODEL_TOOL_NAMES.md).
 
 The same catalog can drive other consumers:
 

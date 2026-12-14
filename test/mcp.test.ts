@@ -1,10 +1,13 @@
-import { Client } from "@modelcontextprotocol/client";
+import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { afterEach, describe, expect, it } from "vitest";
 import packageMetadata from "../package.json" with { type: "json" };
 import { createDefaultOuroboros } from "../src/catalog.js";
 import { projectMcpTools } from "../src/contracts/projections.js";
 import { isJsonObject } from "../src/core/json.js";
+import { ProposalOnlyGateway } from "../src/mcp/gateway.js";
+import { buildMcpServer } from "../src/mcp/server.js";
+import { createFixture } from "./support.js";
 
 const clients: Client[] = [];
 
@@ -13,6 +16,61 @@ afterEach(async () => {
 });
 
 describe("proposal-only MCP server", () => {
+  it("keeps aliased calls bound to canonical kernel authority and pending approval", async () => {
+    const fixture = createFixture();
+    const gateway = new ProposalOnlyGateway(fixture.kernel, fixture.clock, {
+      principalId: "agent.test",
+      leaseId: fixture.lease.id,
+      contextManifestId: fixture.manifest.id,
+    });
+    const server = buildMcpServer(createDefaultOuroboros(), gateway, {
+      aliases: {
+        "tt.propose.workspace.note.append": "propose_note",
+        "tt.proposal.status": "proposal_status",
+      },
+    });
+    const client = new Client({ name: "alias-test", version: "1" });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    await server.connect(serverTransport);
+    await client.connect(clientTransport);
+    try {
+      expect((await client.listTools()).tools.map((tool) => tool.name)).toEqual([
+        "propose_note",
+        "proposal_status",
+      ]);
+      const proposal = await client.callTool({
+        name: "propose_note",
+        arguments: { resource: "workspace://allowed/note.md", text: "Aliased proposal" },
+      });
+      expect(proposal.structuredContent).toMatchObject({
+        ok: true,
+        status: { toolName: "workspace.note.append", state: "pending-approval" },
+      });
+      const status = isJsonObject(proposal.structuredContent)
+        ? proposal.structuredContent["status"]
+        : undefined;
+      const proposalId = isJsonObject(status) ? status["proposalId"] : undefined;
+      if (typeof proposalId !== "string") throw new Error("Missing proposal ID");
+      expect(
+        (
+          await client.callTool({
+            name: "proposal_status",
+            arguments: { proposalId },
+          })
+        ).structuredContent,
+      ).toEqual(proposal.structuredContent);
+      await expect(
+        client.callTool({
+          name: "tt.propose.workspace.note.append",
+          arguments: {},
+        }),
+      ).rejects.toThrow();
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+
   it("exposes proposal and safe-status tools without an authority backdoor", async () => {
     const transport = new StdioClientTransport({
       command: process.execPath,
@@ -46,6 +104,7 @@ describe("proposal-only MCP server", () => {
       return tool["name"];
     });
     expect(listed.tools.map((tool) => tool.name).sort()).toEqual(projectedNames.sort());
+    for (const tool of listed.tools) expect(tool.name).toMatch(/^[A-Za-z][A-Za-z0-9_]{0,63}$/);
     for (const projected of projectedTools) {
       if (!isJsonObject(projected) || typeof projected["name"] !== "string") {
         throw new Error("Expected a projected MCP descriptor");
@@ -59,17 +118,17 @@ describe("proposal-only MCP server", () => {
     }
     const listing = JSON.stringify(listed);
     for (const forbidden of [
-      "tt.approve",
-      "tt.execute",
-      "tt.lease",
-      "tt.manifest",
+      "tt_approve",
+      "tt_execute",
+      "tt_lease",
+      "tt_manifest",
       "exportState",
     ]) {
       expect(listing).not.toContain(forbidden);
     }
 
     const proposal = await client.callTool({
-      name: "tt.propose.workspace.note.append",
+      name: "tt_propose_workspace_note_append",
       arguments: {
         resource: "workspace://demo/notes.md",
         text: "mcp-input-secret-sentinel",
@@ -97,7 +156,7 @@ describe("proposal-only MCP server", () => {
     }
 
     const status = await client.callTool({
-      name: "tt.proposal.status",
+      name: "tt_proposal_status",
       arguments: { proposalId },
     });
     expect(status).toMatchObject({ isError: false });
@@ -108,7 +167,7 @@ describe("proposal-only MCP server", () => {
     expect(JSON.stringify(status)).not.toContain("workspace://demo/notes.md");
 
     const invalid = await client.callTool({
-      name: "tt.propose.workspace.note.append",
+      name: "tt_propose_workspace_note_append",
       arguments: {
         resource: "workspace://demo/notes.md",
         text: "valid",
@@ -119,7 +178,7 @@ describe("proposal-only MCP server", () => {
     expect(JSON.stringify(invalid)).not.toContain("must be rejected");
     await expect(
       client.callTool({
-        name: "tt.approve",
+        name: "tt_approve",
         arguments: { proposalId },
       }),
     ).rejects.toThrow();
