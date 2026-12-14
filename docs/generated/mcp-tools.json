@@ -3,10 +3,10 @@
   "proposalOnly": true,
   "protocol": "looking-glass.mcp-tools/v0",
   "sourceOuroboros": {
-    "digest": "4fd43d4bff43803c3fa7a7e23dd50dc1fd2c86e93b50f4ea4508d4699e65767a",
-    "id": "ouroboros_4fd43d4bff43803c3fa7a7e2",
+    "digest": "14c91f7c9195ee4b7e1c27d8495f82c19154266d7d916e7c8f09e1b7da79f4b5",
+    "id": "ouroboros_14c91f7c9195ee4b7e1c27d8",
     "specification": "ouroboros/v0",
-    "version": "0.0.0"
+    "version": "0.0.1"
   },
   "tools": [
     {
@@ -210,10 +210,10 @@
         "version": "1.0.0"
       },
       "x-ouroboros-source": {
-        "digest": "4fd43d4bff43803c3fa7a7e23dd50dc1fd2c86e93b50f4ea4508d4699e65767a",
-        "id": "ouroboros_4fd43d4bff43803c3fa7a7e2",
+        "digest": "14c91f7c9195ee4b7e1c27d8495f82c19154266d7d916e7c8f09e1b7da79f4b5",
+        "id": "ouroboros_14c91f7c9195ee4b7e1c27d8",
         "specification": "ouroboros/v0",
-        "version": "0.0.0"
+        "version": "0.0.1"
       },
       "x-totally-tubular-approval": "exact-human",
       "x-totally-tubular-canonical-tool": "workspace.note.append",

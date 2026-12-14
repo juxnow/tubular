@@ -100,19 +100,12 @@ Copy the authored TypeScript files and both TypeScript configurations into an
 ES-module project. Install Tubular and the SDK packages imported directly by the
 example. The client dependency is needed only for the verification script.
 
-The naming API is new in this source revision. Until a published release includes
-it, create a package from this checkout and install that tarball in the consumer:
-
-```sh
-npm pack --pack-destination /absolute/path/to/package-output
-```
-
-In the consumer project, replace the tarball path with that generated file:
+The naming API and this example require Tubular 0.0.1 or newer.
 
 ```sh
 npm init -y
 npm pkg set type=module
-npm install /absolute/path/to/package-output/juxnow-tubular-0.0.0.tgz @modelcontextprotocol/server@2.4.0
+npm install @juxnow/tubular@0.0.1 @modelcontextprotocol/server@2.4.0
 npm install --save-dev typescript@6 @types/node@24 @modelcontextprotocol/client@2.4.0
 npm exec -- tubular generate --project tsconfig.json --entry tools.ts --out schemas.json --bindings bindings.ts
 npm exec -- tsc -p tsconfig.mcp.json

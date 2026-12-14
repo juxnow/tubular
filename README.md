@@ -8,7 +8,7 @@
 
 **Declare an agent tool once.** Tubular derives JSON Schema, runtime validation, MCP tools, and OpenAPI 3.1 documentation from the same TypeScript handler and models. Your host chooses the context and decides what the tool can do.
 
-**Experimental developer release.** Version 0.0.0 is [available on npm](https://www.npmjs.com/package/@juxnow/tubular). Start with the read-only runtime and host authorization. The governed runtime adds in-process policy checks, exact approvals, and execution receipts; authentication and durable recovery remain host responsibilities. APIs and experimental wire formats may change during 0.0.x. See [compatibility and support](https://github.com/juxnow/tubular/blob/mainframe/CONTRIBUTING.md#compatibility-and-support), [release notes](https://github.com/juxnow/tubular/blob/mainframe/CHANGELOG.md), and [security reporting](https://github.com/juxnow/tubular/blob/mainframe/SECURITY.md).
+**Experimental developer release.** Version 0.0.1 is [available on npm](https://www.npmjs.com/package/@juxnow/tubular). Start with the read-only runtime and host authorization. The governed runtime adds in-process policy checks, exact approvals, and execution receipts; authentication and durable recovery remain host responsibilities. APIs and experimental wire formats may change during 0.0.x. See [compatibility and support](https://github.com/juxnow/tubular/blob/mainframe/CONTRIBUTING.md#compatibility-and-support), [release notes](https://github.com/juxnow/tubular/blob/mainframe/CHANGELOG.md), and [security reporting](https://github.com/juxnow/tubular/blob/mainframe/SECURITY.md).
 
 ## Install
 
@@ -17,7 +17,7 @@ Use Node.js 24 or newer and ES modules. Install the published package in a new p
 ```sh
 npm init -y
 npm pkg set type=module
-npm install @juxnow/tubular@0.0.0
+npm install @juxnow/tubular@0.0.1
 npm install --save-dev typescript@6 @types/node@24
 mkdir -p src generated
 ```
@@ -231,7 +231,7 @@ The same catalog can drive other consumers:
 import { projectCapabilityManifest, projectTypedOpenApi } from "@juxnow/tubular";
 
 const catalog = projectCapabilityManifest(runtime, { name: "projects" });
-const openapi = projectTypedOpenApi(runtime, { title: "Projects", version: "0.0.0" });
+const openapi = projectTypedOpenApi(runtime, { title: "Projects", version: "0.0.1" });
 ```
 
 The OpenAPI projection describes a possible HTTP interface; it does not provide an HTTP server or policy enforcement for one.

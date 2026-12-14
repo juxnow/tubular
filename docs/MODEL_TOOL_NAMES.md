@@ -74,6 +74,6 @@ The proposal alias still targets the canonical capability `workspace.note.append
 
 ## Updating existing clients
 
-This source revision changes externally visible names that used unsupported punctuation. The project-search example now declares `projects_find`. The proposal-only gateway's former dotted names become the underscore names above. Typed OpenAPI operation IDs now use the shared policy instead of copying canonical names verbatim.
+Version 0.0.1 changes externally visible names that used unsupported punctuation. The project-search example now declares `projects_find`. The proposal-only gateway's former dotted names become the underscore names above. Typed OpenAPI operation IDs now use the shared policy instead of copying canonical names verbatim.
 
 Regenerate checked-in artifacts, rebuild servers, and restart or refresh discovery in clients. Update prompts or integrations that explicitly call an old name. Do not manually edit client schema caches or loosen authorization to work around a rejected identifier. Existing canonical registry identities, leases, and approval bindings remain unchanged.
